@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/cobbbex/asm/internal/scanproto"
+	"github.com/cobbbex/pinkglasses/internal/scanproto"
 )
 
 // TestEnrichAddresses checks that address enrichment turns into the ObsIP

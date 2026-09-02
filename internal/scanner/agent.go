@@ -16,7 +16,7 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"github.com/cobbbex/asm/internal/scanproto"
+	"github.com/cobbbex/pinkglasses/internal/scanproto"
 )
 
 // AgentConfig configures the worker runtime.

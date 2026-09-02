@@ -3,7 +3,7 @@ package agentapi
 import (
 	"encoding/json"
 
-	"github.com/cobbbex/asm/internal/scanproto"
+	"github.com/cobbbex/pinkglasses/internal/scanproto"
 )
 
 // confineViolation reports whether any observation falls outside the task's

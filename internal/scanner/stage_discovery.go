@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/cobbbex/asm/internal/scanproto"
+	"github.com/cobbbex/pinkglasses/internal/scanproto"
 )
 
 // candidate is a discovered name plus the tool that found it, so provenance

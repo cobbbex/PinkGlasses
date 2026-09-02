@@ -3,7 +3,7 @@ package scanner
 import (
 	"context"
 
-	"github.com/cobbbex/asm/internal/scanproto"
+	"github.com/cobbbex/pinkglasses/internal/scanproto"
 )
 
 // Scanner runs pipeline stages. Detected holds the worker's capabilities so a

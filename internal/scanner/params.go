@@ -3,7 +3,7 @@ package scanner
 import (
 	"strconv"
 
-	"github.com/cobbbex/asm/internal/scanproto"
+	"github.com/cobbbex/pinkglasses/internal/scanproto"
 )
 
 // params reads a job's validated per-tool overrides with safe defaults. Values

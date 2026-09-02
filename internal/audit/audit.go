@@ -6,7 +6,7 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/cobbbex/asm/internal/store"
+	"github.com/cobbbex/pinkglasses/internal/store"
 )
 
 // Logger appends audit records.

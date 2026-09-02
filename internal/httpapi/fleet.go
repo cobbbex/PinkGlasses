@@ -11,8 +11,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/cobbbex/asm/internal/domain"
-	"github.com/cobbbex/asm/internal/scanproto"
+	"github.com/cobbbex/pinkglasses/internal/domain"
+	"github.com/cobbbex/pinkglasses/internal/scanproto"
 )
 
 func (s *Server) listWorkers(w http.ResponseWriter, r *http.Request) {

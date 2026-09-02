@@ -20,14 +20,14 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
 
-	"github.com/cobbbex/asm/internal/config"
-	"github.com/cobbbex/asm/internal/dispatch"
-	"github.com/cobbbex/asm/internal/domain"
-	"github.com/cobbbex/asm/internal/ingest"
-	"github.com/cobbbex/asm/internal/obj"
-	"github.com/cobbbex/asm/internal/planner"
-	"github.com/cobbbex/asm/internal/scanproto"
-	"github.com/cobbbex/asm/internal/store"
+	"github.com/cobbbex/pinkglasses/internal/config"
+	"github.com/cobbbex/pinkglasses/internal/dispatch"
+	"github.com/cobbbex/pinkglasses/internal/domain"
+	"github.com/cobbbex/pinkglasses/internal/ingest"
+	"github.com/cobbbex/pinkglasses/internal/obj"
+	"github.com/cobbbex/pinkglasses/internal/planner"
+	"github.com/cobbbex/pinkglasses/internal/scanproto"
+	"github.com/cobbbex/pinkglasses/internal/store"
 )
 
 // Gateway serves the agent-facing API.

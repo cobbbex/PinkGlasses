@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/cobbbex/asm/internal/domain"
+	"github.com/cobbbex/pinkglasses/internal/domain"
 )
 
 // CreateRun inserts a scan run and its per-target rows in one transaction, so a

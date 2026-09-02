@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/cobbbex/asm/internal/domain"
+	"github.com/cobbbex/pinkglasses/internal/domain"
 )
 
 // UpsertFinding inserts or refreshes a finding keyed by (scope, asset, kind).

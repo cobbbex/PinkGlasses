@@ -1,4 +1,4 @@
-module github.com/cobbbex/asm
+module github.com/cobbbex/pinkglasses
 
 go 1.23
 

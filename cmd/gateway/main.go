@@ -11,9 +11,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/cobbbex/asm/internal/agentapi"
-	"github.com/cobbbex/asm/internal/config"
-	"github.com/cobbbex/asm/internal/store"
+	"github.com/cobbbex/pinkglasses/internal/agentapi"
+	"github.com/cobbbex/pinkglasses/internal/config"
+	"github.com/cobbbex/pinkglasses/internal/store"
 )
 
 func main() {

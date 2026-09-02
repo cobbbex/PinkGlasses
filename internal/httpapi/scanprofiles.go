@@ -6,8 +6,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/cobbbex/asm/internal/scanparams"
-	"github.com/cobbbex/asm/internal/store"
+	"github.com/cobbbex/pinkglasses/internal/scanparams"
+	"github.com/cobbbex/pinkglasses/internal/store"
 )
 
 // listScanParamSpecs returns the settable parameters and their bounds, so the

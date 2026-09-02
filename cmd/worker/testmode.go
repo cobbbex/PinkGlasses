@@ -8,8 +8,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/cobbbex/asm/internal/scanner"
-	"github.com/cobbbex/asm/internal/scanproto"
+	"github.com/cobbbex/pinkglasses/internal/scanner"
+	"github.com/cobbbex/pinkglasses/internal/scanproto"
 )
 
 // runStageTest executes a single pipeline stage locally and prints the

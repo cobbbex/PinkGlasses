@@ -12,8 +12,8 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
-	"github.com/cobbbex/asm/internal/config"
-	"github.com/cobbbex/asm/migrations"
+	"github.com/cobbbex/pinkglasses/internal/config"
+	"github.com/cobbbex/pinkglasses/migrations"
 )
 
 func main() {

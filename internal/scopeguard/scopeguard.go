@@ -6,7 +6,7 @@ import (
 	"net"
 	"net/netip"
 
-	"github.com/cobbbex/asm/internal/domain"
+	"github.com/cobbbex/pinkglasses/internal/domain"
 )
 
 // Decision is the outcome of a scope check for one target.

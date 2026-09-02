@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cobbbex/asm/internal/config"
+	"github.com/cobbbex/pinkglasses/internal/config"
 )
 
 // Store presigns object-storage operations.

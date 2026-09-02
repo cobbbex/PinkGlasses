@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/cobbbex/asm/internal/scanproto"
+	"github.com/cobbbex/pinkglasses/internal/scanproto"
 )
 
 // commonPaths for the built-in fallback content probe.

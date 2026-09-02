@@ -11,9 +11,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/cobbbex/asm/internal/planner"
-	"github.com/cobbbex/asm/internal/scanproto"
-	"github.com/cobbbex/asm/internal/store"
+	"github.com/cobbbex/pinkglasses/internal/planner"
+	"github.com/cobbbex/pinkglasses/internal/scanproto"
+	"github.com/cobbbex/pinkglasses/internal/store"
 )
 
 // Ingestor writes observations for a run.

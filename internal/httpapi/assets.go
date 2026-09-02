@@ -6,8 +6,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/cobbbex/asm/internal/search"
-	"github.com/cobbbex/asm/internal/store"
+	"github.com/cobbbex/pinkglasses/internal/search"
+	"github.com/cobbbex/pinkglasses/internal/store"
 )
 
 func (s *Server) listDomains(w http.ResponseWriter, r *http.Request) {

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cobbbex/asm/internal/scanproto"
+	"github.com/cobbbex/pinkglasses/internal/scanproto"
 )
 
 // vulnCheck runs nuclei against a live URL (Tools.md §Vulnerability Scanner).

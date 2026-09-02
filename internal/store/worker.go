@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/cobbbex/asm/internal/domain"
+	"github.com/cobbbex/pinkglasses/internal/domain"
 )
 
 // CreateEnrollmentToken stores the hash of an enrollment token. The token's

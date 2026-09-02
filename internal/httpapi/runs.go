@@ -6,8 +6,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/cobbbex/asm/internal/domain"
-	"github.com/cobbbex/asm/internal/scanparams"
+	"github.com/cobbbex/pinkglasses/internal/domain"
+	"github.com/cobbbex/pinkglasses/internal/scanparams"
 )
 
 func (s *Server) createRun(w http.ResponseWriter, r *http.Request) {

@@ -1,5 +1,5 @@
 package ingest
 
-import "github.com/cobbbex/asm/internal/domain"
+import "github.com/cobbbex/pinkglasses/internal/domain"
 
 type domainObsAlias = domain.ServiceObs

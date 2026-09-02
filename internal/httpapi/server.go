@@ -10,12 +10,12 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
-	"github.com/cobbbex/asm/internal/audit"
-	"github.com/cobbbex/asm/internal/config"
-	"github.com/cobbbex/asm/internal/obj"
-	"github.com/cobbbex/asm/internal/domain"
-	"github.com/cobbbex/asm/internal/planner"
-	"github.com/cobbbex/asm/internal/store"
+	"github.com/cobbbex/pinkglasses/internal/audit"
+	"github.com/cobbbex/pinkglasses/internal/config"
+	"github.com/cobbbex/pinkglasses/internal/obj"
+	"github.com/cobbbex/pinkglasses/internal/domain"
+	"github.com/cobbbex/pinkglasses/internal/planner"
+	"github.com/cobbbex/pinkglasses/internal/store"
 )
 
 // Server holds dependencies for the API handlers.

@@ -16,10 +16,10 @@ import (
 	"github.com/google/uuid"
 	"golang.org/x/net/publicsuffix"
 
-	"github.com/cobbbex/asm/internal/domain"
-	"github.com/cobbbex/asm/internal/scanproto"
-	"github.com/cobbbex/asm/internal/scopeguard"
-	"github.com/cobbbex/asm/internal/store"
+	"github.com/cobbbex/pinkglasses/internal/domain"
+	"github.com/cobbbex/pinkglasses/internal/scanproto"
+	"github.com/cobbbex/pinkglasses/internal/scopeguard"
+	"github.com/cobbbex/pinkglasses/internal/store"
 )
 
 const cidrHostCap = 4096

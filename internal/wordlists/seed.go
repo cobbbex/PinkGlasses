@@ -15,8 +15,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/cobbbex/asm/internal/obj"
-	"github.com/cobbbex/asm/internal/store"
+	"github.com/cobbbex/pinkglasses/internal/obj"
+	"github.com/cobbbex/pinkglasses/internal/store"
 )
 
 // Seeder downloads pending wordlists and publishes them to object storage.

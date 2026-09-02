@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/cobbbex/asm/internal/scanproto"
-	"github.com/cobbbex/asm/internal/store"
+	"github.com/cobbbex/pinkglasses/internal/scanproto"
+	"github.com/cobbbex/pinkglasses/internal/store"
 )
 
 // Dispatcher assigns work to workers.

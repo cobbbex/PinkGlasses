@@ -13,8 +13,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/cobbbex/asm/internal/config"
-	"github.com/cobbbex/asm/internal/scanner"
+	"github.com/cobbbex/pinkglasses/internal/config"
+	"github.com/cobbbex/pinkglasses/internal/scanner"
 )
 
 // version is stamped at build time (-ldflags "-X main.version=...").
