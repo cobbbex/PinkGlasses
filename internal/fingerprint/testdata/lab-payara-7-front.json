@@ -1,0 +1,39 @@
+{
+  "source": "lab payara/server-full 7.2026.11 (deploy/fplab)",
+  "expect": [
+    "Payara"
+  ],
+  "response": {
+    "path": "/",
+    "status": 200,
+    "headers": {
+      "Server": [
+        "Payara Server 7.2026.11"
+      ],
+      "Accept-Ranges": [
+        "bytes"
+      ],
+      "Etag": [
+        "W/\"5609-1793636892000\""
+      ],
+      "Last-Modified": [
+        "Mon, 02 Nov 2026 16:28:12 GMT"
+      ],
+      "Content-Type": [
+        "text/html"
+      ],
+      "Connection": [
+        "close"
+      ],
+      "Content-Length": [
+        "5609"
+      ],
+      "X-Frame-Options": [
+        "SAMEORIGIN"
+      ]
+    },
+    "title": "Payara Server - Server Running",
+    "body": "<!doctype html>\n<html class=\"no-js\" lang=\"\">\n    <head>\n        <meta charset=\"utf-8\">\n        <meta http-equiv=\"x-ua-compatible\" content=\"ie=edge\">\n        <title>Payara Server - Server Running</title>\n        <meta name=\"description\" content=\"\">\n        <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n        <!-- Place favicon.ico in the root directory -->\n\n        <!--[if lt IE 9]>\n            <script src=\"js/html5shiv.min.js\"></script>\n        <![endif]-->\n\n        <link rel=\"stylesheet\" href=\"css/main.css\">\n        <link rel=\"icon\" href=\"img/favicon.ico?v=2\" type=\"image/x-icon\" />\n        <link rel=\"shortcut icon\" href=\"img/favicon.ico?v=2\" type=\"image/x-icon\" />\n\n\n\n    </head>\n    <body>\n\n        <header id=\"header\">\n            <div class=\"container\">\n                <img src=\"img/logo.png\" alt=\"Payara Logo\">\n                <h1>Hello from Payara - your server is now running!</h1>\n            </div>\n        </header>\n\n        <main>\n            <div class=\"container\">\n                <p>To replace this page, overwrite the file index.html in the document root folder of this server. The document root folder for this server is the docroot subdirectory of this server's domain directory.</p>\n                <p>To manage a server on the <strong>local host</strong> with the <b>default administration port</b>, <a href=\"http://localhost:4848\" rel=\"nofollow\" target=\"_blank\">go to the Administration Console.</a></p>\n                <h2>Payara Server Documentation</h2>\n                <p>For more information about Payara Server, documentation and additional resources see the <a href=\"https://docs.payara.fish/?utm_source=Payara+Community+Project&utm_medium=referral&utm_campaign=html+page+installed+with+payara+community\" rel=\"nofollow\" target=\"_blank\">Payara documentation</a></p>\n                <h2>Welcome to the Payara Community</h2>\n                <p>As a member of the continuously growing and evolving open source community, you can benefit from some great support offered by other Payara Server users, and get involved yourself by posting feedback on the latest features and enhancements - or by making suggestions for future releases! And if you want to take it one step further, you can also become an official Payara Contributor. If you’d like to be a part of Payara Server's development, or simply get some help and advice from the community, <a href=\"https://www.payara.fish/community?utm_source=Payara+Community+Project&utm_medium=referral&utm_campaign=html+page+installed+with+payara+community\" rel=\"nofollow\" target=\"_blank\">check out our Community page</a> for some useful information and links.</p>\n\n                <h2>Subscribe to the Payara Tech Blog</h2>\n                <p>The Payara Tech Blog is packed with technical articles on Payara Server, Payara Micro, GlassFish, Java EE, Jakarta EE, microservices and more. For some expert hints and tips, demos, overviews and news delivered directly to your inbox, <a href=\"https://blog.payara.fish/?utm_source=Payara+Community+Project&utm_medium=referral&utm_campaign=html+page+installed+with+payara+community\" rel=\"nofollow\" target=\"_blank\">subscribe to the Payara Blog here.</a></p>\n                <h2>Are You Running Payara Server in Mission Critical Production Environments?</h2>\n                <p>Payara Server Enterprise supports reliable and secure deployments of Jakarta EE (Java EE) applications in any environment: on premise in the cloud, or hybrid.</p>\n                <p>Our 10-year software lifecycle ensures longevity of your Payara Server investment. </p>\n                <ul>\n                    <li>10-year software lifecycle</li>\n                    <li>Jakarta EE Compatible</li>\n                    <li>Monthly patches, hot fixes &amp; bug fixes</li>\n                    <li>Container-friendly, including Docker and Kubernetes</li>\n                    <li>Broad integration with cloud vendors such as Microsoft Azure, Amazon AWS, Google Cloud and more </li>\n                    <li>Migration &amp; Project Support, 24x7, or 10x5 support options included in your Enterprise subscription</li>\n                    <li>Delivered by the experienced and dedicated team</li>\n                </ul>\n                <p>Learn More About <a href=\"https://www.payara.fish/enterprise/?utm_source=Payara+Community+Project&utm_medium=referral&utm_campaign=html+page+installed+with+payara+community\" rel=\"nofollow\" target=\"_blank\">Payara Enterprise</a> or<a href=\"https://www.payara.fish/contact-us-sales-request/?utm_source=Payara+Community+Project&utm_medium=referral&utm_campaign=html+page+installed+with+payara+community\" rel=\"nofollow\" target=\"_blank\"> contact the team.</a></p>\n            </div>\n            <footer>\n                <div class=\"container\">\n                <p class=\"links\"><a href=\"https://www.payara.fish/about/?utm_source=Payara+Community+Project&utm_medium=referral&utm_campaign=html+page+installed+with+payara+community\" rel=\"nofollow\" target=\"_blank\">Company Info</a>   |   <a href=\"https://www.payara.fish/about/contact-us/?utm_source=Payara+Community+Project&utm_medium=referral&utm_campaign=html+page+installed+with+payara+community\" rel=\"nofollow\" target=\"_blank\">Contact</a>   | <a href=\"https://github.com/payara?utm_source=Payara+Community+Project&utm_medium=referral&utm_campaign=html+page+installed+with+payara+community\" rel=\"nofollow\">GitHub</a></p>\n                <p class=\"signoff\">Copyright 2025 Payara Services Ltd and/or its affiliates.</p>\n                </div>\n            </footer>\n        </main>\n\n\n    </body>\n</html>\n"
+  },
+  "version": "7.2026.11"
+}

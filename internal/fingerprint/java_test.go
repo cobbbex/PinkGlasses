@@ -1,7 +1,9 @@
 package fingerprint
 
 import (
+	"encoding/json"
 	"net/http"
+	"os"
 	"testing"
 )
 
@@ -145,4 +147,35 @@ func TestJavaRules(t *testing.T) {
 	if len(ms) != 1 || ms[0].Product != Java {
 		t.Errorf("JSESSIONID named %+v", ms)
 	}
+}
+
+// GlassFish and Payara style their error pages as Tomcat does (#525D76), and
+// Payara still descends from GlassFish: neither may be named from them.
+func TestPayaraIsNotTomcatOrGlassFish(t *testing.T) {
+	for _, f := range []string{"testdata/lab-payara-7-404.json", "testdata/lab-payara-7-404-no-server.json"} {
+		r := loadFixture(t, f)
+		for _, m := range Settled(Detect(r)) {
+			if m.Product == Tomcat || m.Product == GlassFish {
+				t.Errorf("%s: named %s (%v)", f, m.Product, m.Evidence)
+			}
+		}
+	}
+}
+
+func loadFixture(t *testing.T, path string) Response {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fx struct {
+		Response Response `json:"response"`
+	}
+	if err := json.Unmarshal(data, &fx); err != nil {
+		t.Fatal(err)
+	}
+	if fx.Response.Headers == nil {
+		fx.Response.Headers = http.Header{}
+	}
+	return fx.Response
 }
