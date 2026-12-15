@@ -157,7 +157,9 @@ func (s *Store) IdleWorkersWithWorkWaiting(ctx context.Context, grace time.Durat
 		SELECT count(*) FROM worker w
 		WHERE w.status = 'active'
 		  AND w.last_seen_at > now() - $1::interval
-		  AND w.running_tasks = 0
+		  AND NOT EXISTS (
+		    SELECT 1 FROM scan_task h
+		    WHERE h.worker_id = w.id AND h.status IN ('leased','running'))
 		  AND EXISTS (
 		    SELECT 1 FROM scan_task t JOIN scan_run r ON r.id = t.run_id
 		    WHERE t.status = 'pending'

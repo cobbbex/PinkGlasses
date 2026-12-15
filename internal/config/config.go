@@ -23,6 +23,7 @@ type Gateway struct {
 	S3               S3
 	LeaseTTL         time.Duration
 	BrutePerWorker   int
+	BrowserPerWorker int
 	TasksPerCompany  int
 	// LocalBootstrapToken is shared with local worker containers so they can
 	// self-enroll; leave empty to disable local self-enrollment entirely.
@@ -101,6 +102,8 @@ func LoadGateway() Gateway {
 		// flood of queries from that worker's machine; the standing worker
 		// shares it with the database and the web app.
 		BrutePerWorker: envInt("ASM_BRUTE_PER_WORKER", 1),
+		// Screenshots a worker may run at once: each is a headless Chromium.
+		BrowserPerWorker: envInt("ASM_BROWSER_PER_WORKER", 2),
 		// How many tasks one company may have in flight at once, so several
 		// companies scanning together share the workers. 0 lifts it.
 		TasksPerCompany:     envInt("ASM_TASKS_PER_COMPANY", 24),
@@ -126,8 +129,9 @@ func LoadWorker() Worker {
 		CredentialFile: env("ASM_WORKER_CREDENTIAL_FILE", "./credential"),
 		// empty by default so each replica registers under its container
 		// hostname; scaled local workers stay distinguishable in the fleet list
-		Name:           env("ASM_WORKER_NAME", ""),
-		MaxConcurrency: envInt("ASM_WORKER_MAX_CONCURRENCY", 8),
+		Name: env("ASM_WORKER_NAME", ""),
+		// 0: the worker sizes itself to the machine it runs on.
+		MaxConcurrency: envInt("ASM_WORKER_MAX_CONCURRENCY", 0),
 	}
 }
 

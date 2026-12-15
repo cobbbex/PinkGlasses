@@ -165,6 +165,14 @@ func (s *Store) TouchWorker(ctx context.Context, id uuid.UUID, egressIP string) 
 	return err
 }
 
+// SetWorkerRunning records how many tasks a worker said it was running on its
+// last heartbeat, for the fleet page. Only written when it differs.
+func (s *Store) SetWorkerRunning(ctx context.Context, id uuid.UUID, n int) error {
+	_, err := s.Pool.Exec(ctx,
+		`UPDATE worker SET running_tasks=$2 WHERE id=$1 AND running_tasks<>$2`, id, n)
+	return err
+}
+
 // SetWorkerConcurrency records how many tasks a worker may be handed at once
 // and reports whether that changed anything, so a heartbeat carrying the same
 // number every fifteen seconds does not write a row or log a line.

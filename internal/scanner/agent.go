@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -95,6 +96,14 @@ func (a *Agent) runningTasks() []string {
 // rendering the passive-source API keys into subfinder's provider config.
 func NewAgent(cfg AgentConfig) *Agent {
 	caps := DetectCapabilities()
+
+	// Unset means: size to this machine (see capacity.go).
+	if n, auto := resolveConcurrency(cfg.MaxConcurrency); auto {
+		total, avail := memory()
+		slog.Info("task slots sized to this machine; set ASM_WORKER_MAX_CONCURRENCY to override",
+			"max_concurrency", n, "memory_mb", total, "available_mb", avail, "cpus", runtime.NumCPU())
+		cfg.MaxConcurrency = n
+	}
 
 	// Keys come from the environment; the file is 0600 and its contents are
 	// never logged, only the source names.
@@ -426,7 +435,13 @@ func (a *Agent) connect(ctx context.Context, onConnected func(context.Context)) 
 func (a *Agent) heartbeat(ctx context.Context, conn *websocket.Conn) {
 	t := time.NewTicker(15 * time.Second)
 	defer t.Stop()
+	// Memory is looked at far more often than the heartbeat goes: a wave of
+	// tasks can take a small box from fine to the OOM killer in seconds. A
+	// change in what we can carry is sent at once, not at the next beat.
+	pressure := time.NewTicker(3 * time.Second)
+	defer pressure.Stop()
 	failing := false
+	reported := 0
 	// The first beat goes at once, not a tick later: after a reconnect the
 	// gateway should learn what we are still running as soon as it can, so
 	// leases are extended — or handed back — before anything else expires.
@@ -438,26 +453,43 @@ func (a *Agent) heartbeat(ctx context.Context, conn *websocket.Conn) {
 			return
 		case <-first:
 		case <-t.C:
-		}
-		{
-			running := a.runningTasks()
-			err := a.sendControl(conn, scanproto.Heartbeat{
-				WorkerID: a.workerID, RunningTasks: running, Leases: a.heldLeases(),
-				MaxConcurrency: a.cfg.MaxConcurrency, At: time.Now(),
-			})
-			// A heartbeat that cannot be sent is what an expired lease looks
-			// like from this side; log the first failure and the recovery,
-			// not every tick in between.
-			if err != nil && !failing {
-				failing = true
-				slog.Warn("heartbeat could not be sent; the leases of running tasks are not being extended",
-					"err", err, "running_tasks", len(running))
-			} else if err == nil && failing {
-				failing = false
-				slog.Info("heartbeats flowing again", "running_tasks", len(running))
+		case <-pressure.C:
+			if a.capacity(len(a.runningTasks())) == reported {
+				continue
 			}
 		}
+		running := a.runningTasks()
+		capNow := a.capacity(len(running))
+		if capNow != reported && reported != 0 {
+			slog.Info("reporting a different capacity", "max_concurrency", capNow,
+				"was", reported, "configured", a.cfg.MaxConcurrency, "running", len(running),
+				"memory_available", fmt.Sprintf("%.0f%%", 100*availFraction()))
+		}
+		err := a.sendControl(conn, scanproto.Heartbeat{
+			WorkerID: a.workerID, RunningTasks: running, Leases: a.heldLeases(),
+			MaxConcurrency: capNow, At: time.Now(),
+		})
+		if err == nil {
+			reported = capNow
+		}
+		// A heartbeat that cannot be sent is what an expired lease looks
+		// like from this side; log the first failure and the recovery,
+		// not every tick in between.
+		if err != nil && !failing {
+			failing = true
+			slog.Warn("heartbeat could not be sent; the leases of running tasks are not being extended",
+				"err", err, "running_tasks", len(running))
+		} else if err == nil && failing {
+			failing = false
+			slog.Info("heartbeats flowing again", "running_tasks", len(running))
+		}
 	}
+}
+
+// capacity is how many tasks to tell the gateway we can carry right now: the
+// configured number, less while memory is short.
+func (a *Agent) capacity(running int) int {
+	return effectiveConcurrency(a.cfg.MaxConcurrency, running, availFraction())
 }
 
 func (a *Agent) execJob(ctx context.Context, job scanproto.Job) {

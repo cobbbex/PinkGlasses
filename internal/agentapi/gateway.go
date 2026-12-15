@@ -65,6 +65,7 @@ func New(st *store.Store, cfg config.Gateway) *Gateway {
 		cfg:     cfg,
 		disp: dispatch.New(st, int(cfg.LeaseTTL.Seconds())).
 			WithBruteCap(cfg.BrutePerWorker).
+			WithBrowserCap(cfg.BrowserPerWorker).
 			WithCompanyCap(cfg.TasksPerCompany),
 		ingest:     ingest.New(st),
 		obj:        obj.New(cfg.S3),
@@ -291,7 +292,13 @@ func (g *Gateway) connect(w http.ResponseWriter, r *http.Request) {
 			if state != workerOK || cur.Status != domain.WorkerActive {
 				continue // db hiccup, or pending/draining/quarantined: hold, no new leases
 			}
-			slots := cur.MaxConcurrency - cur.RunningTasks
+			// Counted from the task table on every tick, not from
+			// worker.running_tasks: see store.WorkerInFlight.
+			inFlight, err := g.st.WorkerInFlight(ctx, workerID)
+			if err != nil {
+				continue // unknown load: lease nothing rather than overfill
+			}
+			slots := cur.MaxConcurrency - inFlight
 			if slots <= 0 {
 				continue
 			}
@@ -653,6 +660,9 @@ func (g *Gateway) readLoop(workerID uuid.UUID, conn *websocket.Conn, cancels cha
 				"running_tasks", len(hb.RunningTasks), "lease_ttl", g.cfg.LeaseTTL.String())
 		}
 		_ = g.st.TouchWorker(ctx, workerID, "")
+		if err := g.st.SetWorkerRunning(ctx, workerID, len(hb.RunningTasks)); err != nil {
+			slog.Warn("could not record what the worker is running", "worker", workerID, "err", err)
+		}
 		// A worker keeps its credential across restarts, so a changed
 		// ASM_WORKER_MAX_CONCURRENCY arrives on the heartbeat rather than at
 		// enrolment. Only written when it differs, so this is a no-op read for

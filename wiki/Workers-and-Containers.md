@@ -35,12 +35,24 @@ it:
 - A **VPS worker** is a worker but not one of your containers. You installed the
   agent on a box elsewhere and enrolled it under **Workers → Add VPS worker**.
 
-Inside one worker, up to 8 **tasks** run at once (`ASM_WORKER_MAX_CONCURRENCY`),
-and that same number is how many the control plane will hand it: the worker
-reports it when it enrols and on every heartbeat, so a worker on a small VPS
-says a smaller number and is given less. Raise or lower it and restart the
-worker; the change arrives on its next heartbeat, without re-enrolling. Held to
-1–64; a worker too old to report it gets 8, as before.
+Inside one worker, several **tasks** run at once, and that same number is how
+many the control plane will hand it: the gateway counts what the worker already
+holds on every lease, so it never gets more. The number sizes itself:
+
+- **Unset `ASM_WORKER_MAX_CONCURRENCY`** (remote workers installed over an SSH
+  exit or **Add VPS worker**): the worker works it out from the machine, about
+  one task per 256 MB after keeping 512 MB back, at most 4 per CPU and 16 in
+  all. A 2 GB / 2 CPU droplet runs 5, a 1 GB one runs 1.
+- **Set** (the local workers in docker-compose say 8): that number, 1–64.
+- **Either way, memory comes first.** The worker checks it every 3 seconds.
+  Below 20 % available it takes nothing new, and below 10 % it lets finishing
+  tasks go unreplaced. It tells the gateway at once, and goes back up by itself
+  when memory recovers. You can see this in the worker's log as
+  "reporting a different capacity".
+- **Screenshots** (one headless Chromium each) are capped separately at 2 per
+  worker, `ASM_BROWSER_PER_WORKER` on the gateway, as brute force is at 1
+  (`ASM_BRUTE_PER_WORKER`).
+
 So the layering is: one container, one worker, many tasks.
 
 Nobody creates a local worker by hand. The standing one is the `worker` service

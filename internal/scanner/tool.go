@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"os/exec"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -35,6 +36,23 @@ type execution struct {
 	// by then is in stdout; the stage decides whether that is worth keeping.
 	timedOut bool
 	timeout  time.Duration
+	// killed: SIGKILL from outside — not our timeout, not a cancelled
+	// context. On a worker that is the kernel's OOM killer, and the output
+	// is whatever the tool had written before it died.
+	killed bool
+}
+
+// ToolKilled is the error a checked runner returns when the tool was killed
+// by a signal it was not sent by us — in practice the OOM killer on a worker
+// with too little memory for what it was given. Its output is partial at
+// best, so a stage that reports it gets the task retried instead of
+// recording a thinner result as if it were complete.
+type ToolKilled struct {
+	Tool string
+}
+
+func (t *ToolKilled) Error() string {
+	return t.Tool + " was killed (out of memory?) before it finished"
 }
 
 // ToolTimeout is the error a runner returns when the tool was killed at its
@@ -123,6 +141,11 @@ func runTool(ctx context.Context, timeout time.Duration, stdin string, name stri
 		// from a clean "found nothing".
 		logToolFailure(name, args, e.err, e.stderr)
 	}
+	if cctx.Err() == nil && signalledKill(e.err) {
+		e.killed = true
+		slog.Warn("tool was killed from outside — likely out of memory; results are partial",
+			"tool", name, "args", argSummary(args))
+	}
 	if errors.Is(cctx.Err(), context.DeadlineExceeded) {
 		e.timedOut = true
 		slog.Warn("tool timed out — results are partial",
@@ -169,6 +192,28 @@ func argSummary(args []string) string {
 // a map. Most ProjectDiscovery tools emit newline-delimited JSON with -json.
 func runJSONL(ctx context.Context, timeout time.Duration, name string, args ...string) ([]map[string]any, error) {
 	return parseJSONL(runTool(ctx, timeout, "", name, args...))
+}
+
+// runJSONLChecked is runJSONL that also reports a tool killed from outside
+// as *ToolKilled. A *ToolTimeout still comes first: partial output at the
+// budget is a stage's own decision, as with runJSONL.
+func runJSONLChecked(ctx context.Context, timeout time.Duration, name string, args ...string) ([]map[string]any, error) {
+	e := runTool(ctx, timeout, "", name, args...)
+	rows, err := parseJSONL(e)
+	if err == nil && e.killed {
+		err = &ToolKilled{Tool: name}
+	}
+	return rows, err
+}
+
+// signalledKill reports whether a command ended on SIGKILL.
+func signalledKill(err error) bool {
+	var ee *exec.ExitError
+	if !errors.As(err, &ee) {
+		return false
+	}
+	ws, ok := ee.Sys().(syscall.WaitStatus)
+	return ok && ws.Signaled() && ws.Signal() == syscall.SIGKILL
 }
 
 // runJSONLStdin pipes stdin into a command and parses newline-delimited JSON

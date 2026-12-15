@@ -87,19 +87,39 @@ func (s *Store) LeaseTasks(ctx context.Context, workerID uuid.UUID, caps []strin
 type StageFilter string
 
 const (
-	AnyStage  StageFilter = "TRUE"
-	OnlyBrute StageFilter = "t.stage = 'dns_brute'"
-	NoBrute   StageFilter = "t.stage <> 'dns_brute'"
+	AnyStage    StageFilter = "TRUE"
+	OnlyBrute   StageFilter = "t.stage = 'dns_brute'"
+	OnlyBrowser StageFilter = "t.stage = 'screenshot'"
+	// NoHeavy is every stage that has no per-worker cap of its own.
+	NoHeavy StageFilter = "t.stage NOT IN ('dns_brute','screenshot')"
 )
 
-// BruteRoom is how many more brute-force tasks this worker may take: the cap
-// less those it already holds.
-func (s *Store) BruteRoom(ctx context.Context, workerID uuid.UUID, limit int) (int, error) {
+// StageRoom is how many more tasks of one stage this worker may take: the
+// cap less those of that stage it already holds.
+func (s *Store) StageRoom(ctx context.Context, workerID uuid.UUID, stage string, limit int) (int, error) {
 	var n int
 	err := s.Pool.QueryRow(ctx, `
 		SELECT count(*) FROM scan_task
-		WHERE worker_id=$1 AND stage='dns_brute' AND status IN ('leased','running')`, workerID).Scan(&n)
+		WHERE worker_id=$1 AND stage=$2 AND status IN ('leased','running')`, workerID, stage).Scan(&n)
 	return limit - n, err
+}
+
+// WorkerInFlight is how many tasks a worker holds right now: leased or
+// running, by the task table itself.
+//
+// This, not worker.running_tasks, is what the lease loop subtracts from the
+// worker's capacity. That column was never written, so every two-second tick
+// saw a worker carrying nothing and handed it a full MaxConcurrency more: a
+// worker set to 8 ended up with 28 tasks, and a 2 GB VPS ran out of memory
+// under a dozen httpx and fifty Chromium processes. A heartbeat count would
+// still lag the ticker by up to a beat; the task table is current the moment
+// a lease is taken.
+func (s *Store) WorkerInFlight(ctx context.Context, workerID uuid.UUID) (int, error) {
+	var n int
+	err := s.Pool.QueryRow(ctx, `
+		SELECT count(*) FROM scan_task
+		WHERE worker_id=$1 AND status IN ('leased','running')`, workerID).Scan(&n)
+	return n, err
 }
 
 // LeaseTasksWhere is LeaseTasks restricted by a stage filter.

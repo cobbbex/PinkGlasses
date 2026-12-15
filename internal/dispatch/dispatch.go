@@ -18,6 +18,8 @@ type Dispatcher struct {
 	leaseTTL int // seconds
 	// bruteCap is how many dns_brute tasks one worker may hold at once.
 	bruteCap int
+	// browserCap is how many screenshot tasks one worker may hold at once.
+	browserCap int
 	// perCompany caps how many tasks one company may have in flight across
 	// every worker, so several clients scanning at once share the fleet.
 	perCompany int
@@ -32,7 +34,7 @@ func (d *Dispatcher) WithCompanyCap(n int) *Dispatcher {
 
 // New builds a Dispatcher.
 func New(st *store.Store, leaseTTLSeconds int) *Dispatcher {
-	return &Dispatcher{st: st, leaseTTL: leaseTTLSeconds, bruteCap: 1}
+	return &Dispatcher{st: st, leaseTTL: leaseTTLSeconds, bruteCap: 1, browserCap: 2}
 }
 
 // WithBruteCap sets how many brute-force tasks a worker may run at once.
@@ -41,6 +43,15 @@ func (d *Dispatcher) WithBruteCap(n int) *Dispatcher {
 		n = 1
 	}
 	d.bruteCap = n
+	return d
+}
+
+// WithBrowserCap sets how many screenshot tasks a worker may run at once.
+func (d *Dispatcher) WithBrowserCap(n int) *Dispatcher {
+	if n < 1 {
+		n = 1
+	}
+	d.browserCap = n
 	return d
 }
 
@@ -54,19 +65,36 @@ func (d *Dispatcher) WithBruteCap(n int) *Dispatcher {
 // other stages lease as before.
 func (d *Dispatcher) Lease(ctx context.Context, workerID uuid.UUID, caps []string, poolID *uuid.UUID, limit int) ([]scanproto.Job, error) {
 	var jobs []scanproto.Job
-	if room, err := d.st.BruteRoom(ctx, workerID, d.bruteCap); err == nil && room > 0 {
-		n := room
-		if n > limit {
-			n = limit
+	// Screenshots are capped the same way: each is a headless Chromium, by
+	// far the most memory any one task takes. A 2 GB VPS handed a dozen of
+	// them at once, beside httpx, was OOM-killing its own tools.
+	capped := []struct {
+		stage  string
+		cap    int
+		filter store.StageFilter
+	}{
+		{"dns_brute", d.bruteCap, store.OnlyBrute},
+		{"screenshot", d.browserCap, store.OnlyBrowser},
+	}
+	for _, c := range capped {
+		if limit-len(jobs) <= 0 {
+			return jobs, nil
 		}
-		brute, err := d.st.LeaseTasksWhere(ctx, workerID, caps, poolID, n, d.leaseTTL, store.OnlyBrute, d.perCompany)
+		room, err := d.st.StageRoom(ctx, workerID, c.stage, c.cap)
+		if err != nil || room <= 0 {
+			continue
+		}
+		if rest := limit - len(jobs); room > rest {
+			room = rest
+		}
+		got, err := d.st.LeaseTasksWhere(ctx, workerID, caps, poolID, room, d.leaseTTL, c.filter, d.perCompany)
 		if err != nil {
-			return nil, err
+			return jobs, err
 		}
-		jobs = append(jobs, brute...)
+		jobs = append(jobs, got...)
 	}
 	if rest := limit - len(jobs); rest > 0 {
-		more, err := d.st.LeaseTasksWhere(ctx, workerID, caps, poolID, rest, d.leaseTTL, store.NoBrute, d.perCompany)
+		more, err := d.st.LeaseTasksWhere(ctx, workerID, caps, poolID, rest, d.leaseTTL, store.NoHeavy, d.perCompany)
 		if err != nil {
 			return jobs, err
 		}
