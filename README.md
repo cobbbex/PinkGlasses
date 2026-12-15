@@ -33,25 +33,41 @@ Design docs: [Architecture](wiki/Architecture.md) · [Worker pipeline](wiki/Work
 
 ## Architecture at a glance
 
-```
- Browser ──HTTPS──▶ api ──────────────────────────┐
-                    │ SSE ◀── LISTEN/NOTIFY ◀──────┤
-                                                   ▼
- VPS workers ──WSS──▶ gateway ──ingest──▶ PostgreSQL ◀──▶ scheduler
-   (optional exit)      │                (source of truth)    │ starts runs (button or schedule),
-                        │ presigned                            │ advances the stage machine,
-                        ▼ uploads                              │ diffs, alerts, sweeps
-                      MinIO ◀── screenshots, wordlists         │
-                                                               ▼
- standing local worker ──WSS──▶ gateway                  provisioner ── the only holder of
-   (passive stages only)                                      │           the Docker socket
-                                                              ▼ per active run
-                                                    ┌──────────────────────┐
-                                                    │ vpn-gateway (tunnel) │
-                                                    │  └ run workers ×N    │──WSS──▶ gateway
-                                                    │    share its network │
-                                                    └──────────────────────┘
-                                                      built at start, destroyed at the end
+```mermaid
+flowchart TB
+    browser(["Browser"])
+    vps(["VPS workers<br/><i>optional exit</i>"])
+    local(["Standing local worker<br/><i>passive stages only</i>"])
+
+    subgraph cp["Control plane"]
+        api["api<br/>REST + SSE + SPA"]
+        gateway["gateway<br/><i>the only internet-facing service</i>"]
+        pg[("PostgreSQL<br/>source of truth")]
+        minio[("MinIO<br/>screenshots, wordlists")]
+        scheduler["scheduler<br/>starts runs, advances the stage machine,<br/>diffs, alerts, sweeps"]
+        provisioner["provisioner<br/><i>sole holder of the Docker socket</i>"]
+    end
+
+    subgraph fleet["Run fleet, per run"]
+        vpngw["vpn-gateway<br/>holds the tunnel<br/><i>built at start, destroyed at the end</i>"]
+        runw["run workers ×N<br/>share its network"]
+        vpngw --- runw
+    end
+
+    browser -- HTTPS --> api
+    api -- writes --> pg
+    pg -. "LISTEN/NOTIFY → SSE" .-> api
+
+    vps -- WSS --> gateway
+    local -- WSS --> gateway
+    runw -- WSS --> gateway
+
+    gateway -- ingest --> pg
+    gateway -- presigned uploads --> minio
+
+    pg <--> scheduler
+    scheduler --> provisioner
+    provisioner -- per active run --> fleet
 ```
 
 - **api** — the REST + SSE surface and the SPA. Writes go to PostgreSQL; changes made by
