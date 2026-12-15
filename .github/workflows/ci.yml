@@ -44,8 +44,9 @@ jobs:
       - name: go vet
         run: go vet ./...
       - name: go test
-        # -short skips nothing today, but lets a slow live test opt out later.
-        # Tests that need DNS egress skip themselves when they cannot resolve.
+        # -short skips live tests whose verdict depends on a third party's
+        # health (TestASNConcurrentLoad: Team Cymru's loss rate). Other tests
+        # that need DNS egress skip themselves when they cannot resolve.
         run: go test -race -short -count=1 ./...
       - name: OpenAPI document is current
         run: |

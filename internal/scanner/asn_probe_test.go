@@ -13,7 +13,16 @@ import (
 // costing an address its ASN.
 //
 // Skipped when there is no DNS egress; it is a network test by nature.
+//
+// Skipped under -short as well, which is how CI runs. Its verdict is a loss
+// rate, so a partial outage at Cymru fails it whatever our retries do: in
+// December 2026 their service lost half of these lookups made one at a time,
+// with no concurrency at all, and CI went red on commits that never touched
+// ASN code. Run it by hand, without -short, after changing asn.go.
 func TestASNConcurrentLoad(t *testing.T) {
+	if testing.Short() {
+		t.Skip("live test against Team Cymru; run without -short")
+	}
 	var ips []string
 	for i := 0; i < 24; i++ {
 		ips = append(ips, fmt.Sprintf("104.20.%d.%d", i, i+1))
