@@ -36,3 +36,12 @@ func TestRunJSONLCheckedReportsOutsideKill(t *testing.T) {
 		t.Fatalf("clean run: rows=%d err=%v", len(rows), err)
 	}
 }
+
+// A tool that cannot be started at all is *ToolNotStarted, not an empty result.
+func TestRunJSONLCheckedReportsNotStarted(t *testing.T) {
+	_, err := runJSONLChecked(context.Background(), 5*time.Second, "/nonexistent/no-such-tool")
+	var ns *ToolNotStarted
+	if !errors.As(err, &ns) {
+		t.Fatalf("want *ToolNotStarted, got %v", err)
+	}
+}

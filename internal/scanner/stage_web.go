@@ -158,11 +158,13 @@ func (s *Scanner) techDetect(ctx context.Context, job scanproto.Job) ([]scanprot
 		}
 		hxArgs = append(hxArgs, "-u", url)
 		rows, runErr := runJSONLChecked(ctx, 3*time.Minute, "httpx", hxArgs...)
-		// httpx killed by the OOM killer printed nothing. Falling through to
-		// the header-only probe below would record a thin result as done and
-		// the service would never get its fingerprint; fail so it is retried.
+		// httpx killed by the OOM killer, or never started because the box
+		// was out of processes, printed nothing. Falling through to the
+		// header-only probe below would record a thin result as done and the
+		// service would never get its fingerprint; fail so it is retried.
 		var killed *ToolKilled
-		if errors.As(runErr, &killed) && len(rows) == 0 {
+		var notStarted *ToolNotStarted
+		if (errors.As(runErr, &killed) || errors.As(runErr, &notStarted)) && len(rows) == 0 {
 			return nil, runErr
 		}
 		for _, r := range rows {

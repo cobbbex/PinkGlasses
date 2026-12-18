@@ -40,6 +40,21 @@ type execution struct {
 	// context. On a worker that is the kernel's OOM killer, and the output
 	// is whatever the tool had written before it died.
 	killed bool
+	// notStarted: the tool never ran — fork/exec failed, typically EAGAIN
+	// when the machine is out of processes or threads.
+	notStarted bool
+}
+
+// ToolNotStarted is the error a checked runner returns when the tool could
+// not be started at all. There is no output to keep, and an empty result is
+// not "found nothing": the task should fail and be retried.
+type ToolNotStarted struct {
+	Tool string
+	Err  error
+}
+
+func (t *ToolNotStarted) Error() string {
+	return t.Tool + " could not be started: " + t.Err.Error()
 }
 
 // ToolKilled is the error a checked runner returns when the tool was killed
@@ -141,6 +156,10 @@ func runTool(ctx context.Context, timeout time.Duration, stdin string, name stri
 		// from a clean "found nothing".
 		logToolFailure(name, args, e.err, e.stderr)
 	}
+	var exitErr *exec.ExitError
+	if e.err != nil && cctx.Err() == nil && !errors.As(e.err, &exitErr) {
+		e.notStarted = true
+	}
 	if cctx.Err() == nil && signalledKill(e.err) {
 		e.killed = true
 		slog.Warn("tool was killed from outside — likely out of memory; results are partial",
@@ -200,6 +219,9 @@ func runJSONL(ctx context.Context, timeout time.Duration, name string, args ...s
 func runJSONLChecked(ctx context.Context, timeout time.Duration, name string, args ...string) ([]map[string]any, error) {
 	e := runTool(ctx, timeout, "", name, args...)
 	rows, err := parseJSONL(e)
+	if err == nil && e.notStarted {
+		err = &ToolNotStarted{Tool: name, Err: e.err}
+	}
 	if err == nil && e.killed {
 		err = &ToolKilled{Tool: name}
 	}

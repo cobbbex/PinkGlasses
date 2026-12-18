@@ -74,8 +74,15 @@ FROM alpine:3.20
 # the tunnel is built with `ip link add ... type wireguard` directly, and
 # busybox's `ip` does not know that link type. Without it a VPN gateway starts,
 # fails to create the interface, and reports it as an unroutable tunnel.
+#
+# tini is PID 1 so orphans are reaped. The worker was PID 1 itself and reaped
+# only the tools it started, not what they left behind: every screenshot
+# orphaned Chromium's crashpad and helpers, and after two weeks a VPS worker
+# held 2,266 zombies against a pids limit of 2,315. Then nothing could fork —
+# httpx failed to start, shuffledns ran 96 minutes with no massdns and found
+# nothing, and even `docker exec` was refused.
 RUN apk add --no-cache ca-certificates nmap nmap-scripts ffuf chromium libpcap \
-    wireguard-tools openvpn iptables ip6tables iproute2
+    wireguard-tools openvpn iptables ip6tables iproute2 tini
 
 # wordlists + resolvers used by shuffledns, gobuster dns and gobuster dir
 COPY --from=wordlists /wordlists/ /usr/share/asm/wordlists/
@@ -109,4 +116,4 @@ COPY --from=build /out/vpngw  /usr/local/bin/vpngw
 # each other). Lost on recreate, which is fine: the worker re-enrolls.
 RUN mkdir -p /etc/pinkglasses-worker && chmod 700 /etc/pinkglasses-worker
 ENV ASM_WORKER_CREDENTIAL_FILE=/etc/pinkglasses-worker/credential
-ENTRYPOINT ["/usr/local/bin/worker"]
+ENTRYPOINT ["/sbin/tini", "--", "/usr/local/bin/worker"]
