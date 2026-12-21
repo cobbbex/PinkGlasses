@@ -17,6 +17,10 @@ type Scanner struct {
 	// Upload stores an artifact (screenshot, raw tool output) and returns the
 	// object key. Nil in stage-test mode, where nothing is persisted.
 	Upload func(ctx context.Context, key string, data []byte) (string, error)
+	// Evidence stores kept response bodies and certificate chains through
+	// the gateway. Nil in stage-test mode: responses are then reported
+	// without a body reference.
+	Evidence EvidenceSink
 	// Authorize adds the worker's credential to a request bound for the
 	// gateway, which is where wordlists are fetched from. Nil in stage-test
 	// mode, where lists come from disk.
@@ -52,4 +56,12 @@ func (s *Scanner) Run(ctx context.Context, job scanproto.Job) ([]scanproto.Obser
 	default:
 		return nil, nil
 	}
+}
+
+// EvidenceSink is where a worker sends the blobs a web stage keeps: it asks
+// which hashes the control plane is missing and sends only those
+// (internal/agentapi/evidence.go).
+type EvidenceSink interface {
+	Missing(ctx context.Context, shas []string) ([]string, error)
+	Put(ctx context.Context, sha string, gz []byte) error
 }

@@ -296,7 +296,46 @@ const (
 	ObsScreenshot ObsType = "screenshot"
 	ObsPath       ObsType = "path"
 	ObsFinding    ObsType = "finding"
+	// ObsEvidence is one HTTP response a web stage received, kept so the
+	// fingerprint rules can be run over it again later without a request
+	// (wiki/Evidence-and-Rematching.md). The body itself travels separately,
+	// content-addressed, through the gateway's evidence endpoints; this
+	// carries its hash.
+	ObsEvidence ObsType = "evidence"
 )
+
+// HTTPEvidence is one response as the fingerprint rules read it, minus the
+// body, which is referenced by hash. Set-Cookie is never present: cookies
+// are kept by name only, as everywhere else.
+type HTTPEvidence struct {
+	Path        string              `json:"path"`
+	Status      int                 `json:"status,omitempty"`
+	Headers     map[string][]string `json:"headers,omitempty"`
+	Cookies     []string            `json:"cookies,omitempty"`
+	Title       string              `json:"title,omitempty"`
+	CertSubject string              `json:"cert_subject,omitempty"`
+	// BodySHA256 names the stored body; "" when the body was empty or could
+	// not be stored. BodySize is the length that was read either way.
+	BodySHA256 string `json:"body_sha256,omitempty"`
+	BodySize   int    `json:"body_size,omitempty"`
+	Truncated  bool   `json:"truncated,omitempty"`
+	// TLS is the handshake, on the front page's record only.
+	TLS *TLSEvidence `json:"tls,omitempty"`
+	// Ruleset is the fingerprint rules version (fingerprint.RulesVersion)
+	// the worker judged this response by. Where it is not the control
+	// plane's, the re-match job judges it again.
+	Ruleset string `json:"ruleset,omitempty"`
+}
+
+// TLSEvidence is a handshake: what was negotiated, and the certificate chain,
+// stored like a body (PEM, by hash).
+type TLSEvidence struct {
+	Version     string `json:"version,omitempty"`
+	Cipher      string `json:"cipher,omitempty"`
+	ALPN        string `json:"alpn,omitempty"`
+	ChainSHA256 string `json:"chain_sha256,omitempty"`
+	ChainLen    int    `json:"chain_len,omitempty"`
+}
 
 // Observation is a single fact reported by a worker. It is a fact, never a
 // decision: workers do not dedupe, diff, or classify — the server's ingest does.
@@ -366,4 +405,7 @@ type Observation struct {
 	FindingKind     string `json:"finding_kind,omitempty"`
 	FindingSeverity string `json:"finding_severity,omitempty"`
 	FindingTitle    string `json:"finding_title,omitempty"`
+
+	// evidence
+	Evidence *HTTPEvidence `json:"evidence,omitempty"`
 }

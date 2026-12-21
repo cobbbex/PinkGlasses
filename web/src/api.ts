@@ -249,7 +249,20 @@ export interface HostName {
   /** Other addresses this name has resolved to, so a move shows from either side. */
   also_resolved_to?: string[] | null;
 }
-export interface HostTech { name: string; version?: string | null; cpe?: string | null }
+export interface HostTech {
+  name: string; version?: string | null; cpe?: string | null;
+  /** "rematch": named later, by newer rules run over the responses a scan kept. */
+  source?: string;
+}
+/** One HTTP response a scan kept (wiki/Evidence-and-Rematching.md). No body: fetch it with responseBody. */
+export interface StoredResponse {
+  id: string; service_id: string; host: string; path: string;
+  status?: number | null; headers?: Record<string, string[]> | null; cookies: string[];
+  title?: string | null; cert_subject?: string | null;
+  body_sha256?: string | null; body_size: number; truncated: boolean;
+  tls?: { version?: string; cipher?: string; alpn?: string; chain_sha256?: string; chain_len?: number } | null;
+  ruleset?: string | null; first_seen: string; last_seen: string;
+}
 export interface HostVhost {
   host: string; observed_at?: string | null; has_screenshot: boolean;
   http?: { title?: string; status?: number; favicon?: string;
@@ -467,6 +480,15 @@ export const api = {
   // only, and a presigned URL in the page would be a bearer token for it.
   screenshotURL: (serviceID: string, host?: string | null) =>
     `/api/v1/services/${serviceID}/screenshot${host ? `?host=${encodeURIComponent(host)}` : ""}`,
+  serviceResponses: (serviceID: string) =>
+    req<StoredResponse[] | null>(`/services/${serviceID}/responses`).then((x) => x ?? []),
+  // The bytes a scanned site sent, as received. Returned raw for the caller
+  // to show as text (React escapes it) or offer as a download — never as HTML.
+  responseBody: async (serviceID: string, responseID: string, part: "body" | "chain") => {
+    const res = await fetch(`/api/v1/services/${serviceID}/responses/${responseID}/${part}`, { credentials: "same-origin" });
+    if (!res.ok) throw new Error((await res.text()).trim() || res.statusText);
+    return new Uint8Array(await res.arrayBuffer());
+  },
   host: (ip: string) =>
     req<HostDetail>(`/hosts/${ip}`).then((h) => ({
       ...h,

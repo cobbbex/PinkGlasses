@@ -246,6 +246,20 @@ func jsonOrNil(v map[string]any) []byte {
 // version only refreshes the versioned row; a versioned sighting retires the
 // versionless row it supersedes.
 func (s *Store) UpsertTechnology(ctx context.Context, serviceID uuid.UUID, name, version, cpe string, confidence int, at time.Time) error {
+	_, err := s.upsertTechnology(ctx, serviceID, name, version, cpe, confidence, at, at, "scan", "")
+	return err
+}
+
+// UpsertTechnologyMatched records a technology the re-match job named over
+// kept evidence: seen from first to last (when the responses it was named
+// from were captured, not now), under ruleset. A row a scan already wrote
+// stays a scan's; see migration 00053. Reports whether the service had no
+// row for the name at this precision before: something the scans missed.
+func (s *Store) UpsertTechnologyMatched(ctx context.Context, serviceID uuid.UUID, name, version string, confidence int, first, last time.Time, ruleset string) (bool, error) {
+	return s.upsertTechnology(ctx, serviceID, name, version, "", confidence, first, last, "rematch", ruleset)
+}
+
+func (s *Store) upsertTechnology(ctx context.Context, serviceID uuid.UUID, name, version, cpe string, confidence int, first, at time.Time, source, ruleset string) (bool, error) {
 	// A version may be only a minimum ("11+": the oldest Java a server
 	// runs on). It ranks between none and one stated outright: it replaces
 	// an unversioned row, and gives way to a stated version.
@@ -262,33 +276,39 @@ func (s *Store) UpsertTechnology(ctx context.Context, serviceID uuid.UUID, name,
 			UPDATE technology SET last_seen = GREATEST(last_seen, $3)
 			WHERE service_id=$1 AND name=$2 AND `+cond, serviceID, name, at)
 		if err != nil {
-			return err
+			return false, err
 		}
 		if ct.RowsAffected() > 0 {
-			return nil
+			return false, nil
 		}
 		if floor {
 			if _, err := s.Pool.Exec(ctx, `
 				DELETE FROM technology WHERE service_id=$1 AND name=$2 AND (version = '' OR (version LIKE '%+' AND version <> $3))`,
 				serviceID, name, version); err != nil {
-				return err
+				return false, err
 			}
 		}
 	default:
 		if _, err := s.Pool.Exec(ctx, `
 			DELETE FROM technology WHERE service_id=$1 AND name=$2 AND (version = '' OR version LIKE '%+')`,
 			serviceID, name); err != nil {
-			return err
+			return false, err
 		}
 	}
-	_, err := s.Pool.Exec(ctx, `
-		INSERT INTO technology (service_id, name, version, cpe, confidence, first_seen, last_seen)
-		VALUES ($1,$2,$3,NULLIF($4,''),$5,$6,$6)
+	var inserted bool
+	err := s.Pool.QueryRow(ctx, `
+		INSERT INTO technology (service_id, name, version, cpe, confidence, first_seen, last_seen, source, ruleset)
+		VALUES ($1,$2,$3,NULLIF($4,''),$5,$7,$6,$8,NULLIF($9,''))
 		ON CONFLICT (service_id, name, version) DO UPDATE SET
 		  last_seen = GREATEST(technology.last_seen, EXCLUDED.last_seen),
-		  confidence = GREATEST(technology.confidence, EXCLUDED.confidence)`,
-		serviceID, name, version, cpe, confidence, at)
-	return err
+		  first_seen = LEAST(technology.first_seen, EXCLUDED.first_seen),
+		  confidence = GREATEST(technology.confidence, EXCLUDED.confidence),
+		  -- A scan's sighting outranks a re-match's, whichever came first.
+		  source = CASE WHEN technology.source = 'scan' OR EXCLUDED.source = 'scan' THEN 'scan' ELSE 'rematch' END,
+		  ruleset = CASE WHEN EXCLUDED.source = 'rematch' THEN EXCLUDED.ruleset ELSE technology.ruleset END
+		RETURNING (xmax = 0)`,
+		serviceID, name, version, cpe, confidence, at, first, source, ruleset).Scan(&inserted)
+	return inserted, err
 }
 
 // --- read methods (used by the API) ---
@@ -541,6 +561,9 @@ type HostTech struct {
 	Name    string  `json:"name"`
 	Version *string `json:"version,omitempty"`
 	CPE     *string `json:"cpe,omitempty"`
+	// Source is "scan", or "rematch" when the rules named it later over the
+	// responses a scan kept (wiki/Evidence-and-Rematching.md).
+	Source string `json:"source,omitempty"`
 }
 
 // HostService is an open port with the most recent thing observed on it. The
@@ -732,7 +755,7 @@ func (s *Store) HostDetail(ctx context.Context, ipID uuid.UUID) (HostDetailResul
 	}
 
 	techRows, err := s.Pool.Query(ctx, `
-		SELECT t.service_id, t.name, t.version, t.cpe
+		SELECT t.service_id, t.name, t.version, t.cpe, t.source
 		FROM technology t JOIN service sv ON sv.id = t.service_id
 		WHERE sv.ip_id=$1 ORDER BY t.name`, ipID)
 	if err != nil {
@@ -742,7 +765,7 @@ func (s *Store) HostDetail(ctx context.Context, ipID uuid.UUID) (HostDetailResul
 	for techRows.Next() {
 		var sid uuid.UUID
 		var t HostTech
-		if err := techRows.Scan(&sid, &t.Name, &t.Version, &t.CPE); err != nil {
+		if err := techRows.Scan(&sid, &t.Name, &t.Version, &t.CPE, &t.Source); err != nil {
 			return res, err
 		}
 		if i, ok := byService[sid]; ok {

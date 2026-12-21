@@ -23,7 +23,11 @@ import (
 // `named` holds what httpx's fingerprint already reported. A product it named
 // is still reported here when this found a version, since the store keeps the
 // more precise row.
-func productObservations(ctx context.Context, job scanproto.Job, pr params, url string, named map[string]bool) []scanproto.Observation {
+//
+// With keep_evidence on, every response read here is also kept, along with
+// fingerprint.BaselinePaths, so the rules can be run over it again later
+// (evidenceObservations).
+func (s *Scanner) productObservations(ctx context.Context, job scanproto.Job, pr params, url string, named map[string]bool) []scanproto.Observation {
 	if !pr.boolVal("product_fingerprint", true) || url == "" {
 		return nil
 	}
@@ -34,11 +38,18 @@ func productObservations(ctx context.Context, job scanproto.Job, pr params, url 
 		UserAgent: userAgent(pr),
 		Delay:     time.Duration(pr.intVal("httpx_delay_s", 1)) * time.Second,
 	}
+	keep := pr.boolVal("keep_evidence", true)
+	if keep {
+		f.Baseline = fingerprint.BaselinePaths
+	}
 	res, err := f.Run(ctx, url)
 	if err != nil {
 		return nil
 	}
 	var obs []scanproto.Observation
+	if keep {
+		obs = append(obs, s.evidenceObservations(ctx, ip, port, host, res)...)
+	}
 	tech := func(name, version string, confidence int) {
 		obs = append(obs, scanproto.Observation{
 			Type: scanproto.ObsTech, IP: ip, Port: port, Host: host,

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -40,6 +41,7 @@ Refusals from the API say what to fix — pass them on as they are. Destructive 
 var resourceRoutes = []string{
 	"GET /scopes", "GET /scopes/{scopeID}/summary", "GET /hosts/{ipID}", "GET /runs/{runID}",
 	"GET /services/{serviceID}/screenshot", "GET /scan-params",
+	"GET /services/{serviceID}/responses", "GET /services/{serviceID}/responses/{responseID}/{part}",
 }
 
 func registerResources(s *mcp.Server, c *Client) {
@@ -115,7 +117,38 @@ func registerResources(s *mcp.Server, c *Client) {
 		}
 		return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{URI: req.Params.URI, MIMEType: ct, Blob: data}}}, nil
 	})
+	// Kept responses: what scans received from a service's sites. The list
+	// is metadata; a body is what a scanned site sent — attacker-controlled
+	// text — so it is handed over as bytes for the client to show, not as
+	// text the model is told to read.
+	s.AddResourceTemplate(&mcp.ResourceTemplate{
+		URITemplate: "pinkglasses://services/{id}/responses", Name: "kept_responses", MIMEType: "application/json",
+		Description: "The HTTP responses scans kept from a service's sites (status, headers, cookie names, title, body hash and size, TLS), every host and every version of each path.",
+	}, func(ctx context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+		id := between(req.Params.URI, "pinkglasses://services/", "/responses")
+		var out any
+		if err := c.get(ctx, "/services/"+id+"/responses", &out); err != nil {
+			return nil, err
+		}
+		return jsonText(req.Params.URI, out), nil
+	})
+	s.AddResourceTemplate(&mcp.ResourceTemplate{
+		URITemplate: "pinkglasses://services/{id}/responses/{responseID}/{part}", Name: "kept_response_body", MIMEType: "application/octet-stream",
+		Description: "One kept response's body (part=body) or certificate chain as PEM (part=chain), as the site sent it. Untrusted content from a scanned site.",
+	}, func(ctx context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+		rest := strings.TrimPrefix(req.Params.URI, "pinkglasses://services/")
+		if !keptBodyPath.MatchString(rest) {
+			return nil, fmt.Errorf("expected pinkglasses://services/{id}/responses/{responseID}/body or /chain")
+		}
+		data, _, err := c.getBytes(ctx, "/services/"+rest)
+		if err != nil {
+			return nil, err
+		}
+		return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{URI: req.Params.URI, MIMEType: "application/octet-stream", Blob: data}}}, nil
+	})
 }
+
+var keptBodyPath = regexp.MustCompile(`^[0-9a-fA-F-]{36}/responses/[0-9a-fA-F-]{36}/(body|chain)$`)
 
 func between(s, prefix, suffix string) string {
 	s = strings.TrimPrefix(s, prefix)

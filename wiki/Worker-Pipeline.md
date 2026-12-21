@@ -169,6 +169,15 @@ and is never stored — `Set-Cookie` is dropped from the recorded headers, not k
 nuclei tech templates against only those. nuclei's broader vuln templates belong to the
 `vuln_check` stage in [Architecture](Architecture), not here.
 
+**Responses are kept, and judged again later.** The product fingerprint step
+(`internal/fingerprint`) also asks every site for four baseline pages —
+`/favicon.ico`, `/robots.txt`, a not-found page and `/.well-known/security.txt` —
+and sends every response it read back as evidence: headers and status in the results,
+bodies (up to 512 KB, gzip, by sha256) through the gateway's evidence routes. When the
+rules change, the scheduler runs them — and Wappalyzer's fingerprints — over what was
+kept, and names what old scans missed with no request. Setting `keep_evidence`; the
+whole design in [Evidence and re-matching](Evidence-and-Rematching).
+
 ### 4 · Screenshots of web services
 
 | Tool | Role | Source |

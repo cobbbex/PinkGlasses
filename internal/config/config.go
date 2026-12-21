@@ -45,6 +45,9 @@ type Scheduler struct {
 	ProvisionerToken string
 	// MaxRunFleets caps how many runs may hold containers at once.
 	MaxRunFleets int
+	// RematchBatch is how many sites the re-match job judges per pass over
+	// kept evidence (wiki/Evidence-and-Rematching.md). 0 turns it off.
+	RematchBatch int
 }
 
 // Worker holds configuration for a scan box.
@@ -119,6 +122,7 @@ func LoadScheduler() Scheduler {
 		ProvisionerURL:   env("ASM_PROVISIONER_URL", ""),
 		ProvisionerToken: env("ASM_PROVISIONER_TOKEN", ""),
 		MaxRunFleets:     envInt("ASM_MAX_RUN_FLEETS", 6),
+		RematchBatch:     envInt("ASM_REMATCH_BATCH", 100),
 	}
 }
 

@@ -22,7 +22,7 @@ func confineViolation(taskTargetRaw []byte, obs []scanproto.Observation) (bool, 
 	for _, o := range obs {
 		switch o.Type {
 		case scanproto.ObsService, scanproto.ObsHTTP, scanproto.ObsTLS,
-			scanproto.ObsTech, scanproto.ObsScreenshot, scanproto.ObsPath:
+			scanproto.ObsTech, scanproto.ObsScreenshot, scanproto.ObsPath, scanproto.ObsEvidence:
 			if o.IP != "" && o.IP != tgt.IP {
 				return true, "observation IP " + o.IP + " outside assigned target " + tgt.IP
 			}

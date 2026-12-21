@@ -722,6 +722,22 @@ Resolution history starts at migration 00023 and port history at 00016; runs
 before those looked but left no per-run record, and are left out rather than
 read as "did not find".
 
+## Fingerprints added later
+
+Scans keep what they were answered, not just what they concluded. The product
+fingerprint step keeps every response it reads — status, headers (cookie values never),
+the body up to 512 KB — and asks every site for four pages worth keeping: the favicon,
+`robots.txt`, a not-found page and `security.txt`. Bodies are stored once per content,
+however many sites serve them.
+
+When the fingerprint rules change — a new product, a better version pattern, a newer
+Wappalyzer — the scheduler runs them over everything kept and names what old scans
+missed, **without sending a request**. Those technologies appear on the host page with a
+**↻**; **⧉ Responses** on a web service shows the raw responses themselves, with their
+history; the System page shows how many sites are still to be judged by the current
+rules. *Keep responses* in the scan settings turns it off for a run. How it works, and
+how Censys and Shodan do the same: [wiki/Evidence-and-Rematching.md](wiki/Evidence-and-Rematching.md).
+
 ## Search
 
 The Dashboard's **Services** number is a shortcut here: it opens Search with `product:*`
@@ -1059,6 +1075,10 @@ the same targets. No sweep, no upgrade and no per-company setting throws that aw
 A run goes only when a person removes it: **Scan runs → delete** for one run, or deleting
 the company, which takes everything it owns. Both say what they are about to remove before
 they do it.
+
+The HTTP responses scans keep (see *Fingerprints added later*, below) follow the same
+rule: a response goes when no remaining run received it, and a body nothing references
+any more is removed from object storage a day later.
 
 What that costs is a number you can watch rather than a surprise — see below.
 

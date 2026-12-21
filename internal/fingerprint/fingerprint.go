@@ -31,6 +31,10 @@ type Response struct {
 	Title       string      `json:"title,omitempty"`
 	Body        string      `json:"body,omitempty"`
 	CertSubject string      `json:"cert_subject,omitempty"`
+	// Truncated says Body is the first maxBody bytes of a longer body. No
+	// rule reads it; it is kept with stored evidence so a reader knows the
+	// end of the page is missing rather than empty.
+	Truncated bool `json:"truncated,omitempty"`
 }
 
 // Match is one product named by a response, or by several merged.

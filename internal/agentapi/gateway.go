@@ -128,6 +128,9 @@ func (g *Gateway) Routes() http.Handler {
 		// worker inside a VPN namespace, or a VPS worker, may not resolve.
 		r.Get("/wordlists", g.listWordlists)
 		r.Get("/wordlists/{sha}", g.serveWordlist)
+		// Kept responses (evidence/v1): ask what is missing, send that.
+		r.Post("/evidence/missing", g.evidenceMissing)
+		r.Put("/evidence/blobs/{sha}", g.evidenceBlob)
 	})
 	return r
 }

@@ -60,7 +60,7 @@ flowchart TB
         SCHED[scheduler<br/>recurring runs · lease reaper]
         DIFF[differ<br/>run vs baseline -> change_events]
         PG[(PostgreSQL)]
-        OBJ[(MinIO / S3<br/>raw output · screenshots)]
+        OBJ[(MinIO / S3<br/>raw output · screenshots<br/>kept response bodies)]
     end
 
     subgraph Fleet["Worker fleet (user-owned boxes)"]
@@ -587,6 +587,9 @@ CREATE TABLE service_observation (         -- per-run trail: "what did it look l
   screenshot_key text, raw_key text,
   UNIQUE (service_id, run_id)
 );
+-- raw_key was never written. Raw HTTP responses are kept per response instead,
+-- deduplicated across runs: http_evidence + http_evidence_run, bodies in the
+-- bucket by sha256 (migrations/00053_evidence.sql, wiki/Evidence-and-Rematching.md).
 
 CREATE TABLE certificate (
   id uuid PRIMARY KEY, sha256 bytea NOT NULL UNIQUE,

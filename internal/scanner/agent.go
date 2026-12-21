@@ -138,6 +138,7 @@ func NewAgent(cfg AgentConfig) *Agent {
 		cancelledIDs: map[string]bool{},
 	}
 	a.scanner.Upload = a.uploadArtifact
+	a.scanner.Evidence = gatewayEvidence{a}
 	a.scanner.Authorize = func(req *http.Request) {
 		// Only the gateway gets the credential; a presigned store URL or a
 		// tool's own download must never carry it.
@@ -192,6 +193,68 @@ func (a *Agent) uploadArtifact(ctx context.Context, key string, data []byte) (st
 		return "", fmt.Errorf("artifact PUT failed: %s", pResp.Status)
 	}
 	return pr.Key, nil
+}
+
+// gatewayEvidence sends kept response bodies through the gateway
+// (internal/agentapi/evidence.go), which every worker can reach — unlike the
+// object store a presigned URL would name.
+type gatewayEvidence struct{ a *Agent }
+
+func (g gatewayEvidence) do(req *http.Request) (*http.Response, error) {
+	req.Header.Set("X-Worker-Id", g.a.workerID)
+	req.Header.Set("X-Worker-Credential", g.a.cred)
+	return g.a.client.Do(req)
+}
+
+func (g gatewayEvidence) Missing(ctx context.Context, shas []string) ([]string, error) {
+	var missing []string
+	for len(shas) > 0 {
+		n := min(len(shas), 256)
+		body, _ := json.Marshal(map[string][]string{"sha256": shas[:n]})
+		shas = shas[n:]
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost,
+			g.a.cfg.GatewayURL+"/agent/v1/evidence/missing", bytes.NewReader(body))
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := g.do(req)
+		if err != nil {
+			return nil, err
+		}
+		var out struct {
+			Missing []string `json:"missing"`
+		}
+		err = json.NewDecoder(resp.Body).Decode(&out)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return nil, fmt.Errorf("evidence/missing: %s", resp.Status)
+		}
+		if err != nil {
+			return nil, err
+		}
+		missing = append(missing, out.Missing...)
+	}
+	return missing, nil
+}
+
+func (g gatewayEvidence) Put(ctx context.Context, sha string, gz []byte) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut,
+		g.a.cfg.GatewayURL+"/agent/v1/evidence/blobs/"+sha, bytes.NewReader(gz))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/gzip")
+	resp, err := g.do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		return fmt.Errorf("evidence blob: %s: %s", resp.Status, strings.TrimSpace(string(msg)))
+	}
+	return nil
 }
 
 // Run enrols if needed and then maintains the control channel forever.

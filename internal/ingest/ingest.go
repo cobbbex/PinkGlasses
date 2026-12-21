@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/cobbbex/pinkglasses/internal/evidence"
 	"github.com/cobbbex/pinkglasses/internal/planner"
 	"github.com/cobbbex/pinkglasses/internal/scanproto"
 	"github.com/cobbbex/pinkglasses/internal/store"
@@ -111,7 +112,7 @@ func (in *Ingestor) Process(ctx context.Context, runID uuid.UUID, workerID *uuid
 		// how a stage's entire output once went missing without a trace.
 		switch o.Type {
 		case scanproto.ObsService, scanproto.ObsHTTP, scanproto.ObsTLS,
-			scanproto.ObsTech, scanproto.ObsScreenshot, scanproto.ObsPath:
+			scanproto.ObsTech, scanproto.ObsScreenshot, scanproto.ObsPath, scanproto.ObsEvidence:
 			if o.IP == "" {
 				skipped++
 				continue
@@ -291,6 +292,23 @@ func (in *Ingestor) Process(ctx context.Context, runID uuid.UUID, workerID *uuid
 			so.ScreenshotKey = o.ScreenshotKey
 			if err := in.st.UpsertServiceObservation(ctx, svcID, runID, workerID, so); err != nil {
 				return sum, err
+			}
+
+		case scanproto.ObsEvidence:
+			// A kept response (wiki/Evidence-and-Rematching.md). Best-effort:
+			// it is the raw material for judging the site again later, not a
+			// fact the run's progress depends on, so a failure is logged and
+			// the batch goes on.
+			if o.Evidence == nil || o.Evidence.Path == "" {
+				continue
+			}
+			svcID, err := in.serviceID(ctx, scopeID, o.IP, o.Port, "tcp", "open", now)
+			if err != nil {
+				return sum, err
+			}
+			if err := in.st.RecordHTTPEvidence(ctx, svcID, runID, norm(o.Host), *o.Evidence, evidence.Digest(*o.Evidence), now); err != nil {
+				slog.Warn("evidence not kept", "run", runID, "ip", o.IP, "port", o.Port,
+					"host", o.Host, "path", o.Evidence.Path, "err", err)
 			}
 
 		case scanproto.ObsPath:

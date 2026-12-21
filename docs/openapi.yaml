@@ -732,6 +732,44 @@ paths:
         "403": {$ref: "#/components/responses/e403"}
         "404": {$ref: "#/components/responses/e404"}
         "409": {$ref: "#/components/responses/e409"}
+  /api/v1/services/{serviceID}/responses:
+    get:
+      operationId: getServicesByServiceIDResponses
+      summary: "the responses scans kept from the service's sites ([Evidence and re-matching](Evidence-and-Rematching)): [{id, host, path, status, headers, cookies, title, cert_subject, body_sha256, body_size, truncated, tls, ruleset, first_seen, last_seen}], every virtual host and every version of each path, ne…"
+      x-required-role: viewer
+      parameters:
+        - {name: serviceID, in: path, required: true, schema: {type: string}}
+      security:
+        - session: []
+        - token: []
+        - proxy: []
+      responses:
+        "200": {description: ok}
+        "400": {$ref: "#/components/responses/e400"}
+        "401": {$ref: "#/components/responses/e401"}
+        "403": {$ref: "#/components/responses/e403"}
+        "404": {$ref: "#/components/responses/e404"}
+        "409": {$ref: "#/components/responses/e409"}
+  /api/v1/services/{serviceID}/responses/{responseID}/{part}:
+    get:
+      operationId: getServicesByServiceIDResponsesByResponseIDByPart
+      summary: "one kept response's body, or with chain the front page's certificate chain as PEM — the bytes as received, decompressed, served as an application/octet-stream attachment with a sandboxing CSP; X-Body-Truncated: true when the body was cut at 512 KB. 404 when the response kept none"
+      x-required-role: viewer
+      parameters:
+        - {name: serviceID, in: path, required: true, schema: {type: string}}
+        - {name: responseID, in: path, required: true, schema: {type: string}}
+        - {name: part, in: path, required: true, schema: {type: string}}
+      security:
+        - session: []
+        - token: []
+        - proxy: []
+      responses:
+        "200": {description: ok}
+        "400": {$ref: "#/components/responses/e400"}
+        "401": {$ref: "#/components/responses/e401"}
+        "403": {$ref: "#/components/responses/e403"}
+        "404": {$ref: "#/components/responses/e404"}
+        "409": {$ref: "#/components/responses/e409"}
   /api/v1/scopes/{scopeID}/search:
     get:
       operationId: getScopesByScopeIDSearch

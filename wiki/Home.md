@@ -39,6 +39,11 @@ rationale, [Architecture](Architecture).
   with request and response shapes; kept in step with the code by a test.
 - **[Wordlists](Wordlists)** — the three kinds of list, how a run picks them,
   how they reach a worker, and which one decides how loud a scan is.
+- **[Evidence and re-matching](Evidence-and-Rematching)** — scans keep the HTTP
+  responses they receive, and fingerprints added later are run over them
+  without scanning again, the way Censys and Shodan re-label what they
+  stored. What is kept, how it travels, the ruleset version, the re-match
+  job, and the code map for anyone changing it.
 
 ## The pipeline in one picture
 
@@ -59,7 +64,7 @@ subdomains ─┬─────────────────┐
 | DNS bruteforce | shuffledns + massdns | skipped |
 | Resolution & enrichment | dnsx, Team Cymru | stdlib resolver |
 | Ports & services | **nmap -sV** alone at top-100; naabu → nmap when wider | Go connect scan |
-| Tech & versions | httpx `-tech-detect`, cookie names | header/body fingerprint |
+| Tech & versions | httpx `-tech-detect`, cookie names, product rules; responses kept and [re-judged](Evidence-and-Rematching) when rules change | header/body fingerprint |
 | Screenshots | httpx `-screenshot` | needs the `browser` capability |
 | Directory brute | katana, urlfinder → gobuster/ffuf | built-in common-path probe |
 | Vulnerabilities | nuclei, default templates, severity low and up; findings `nuclei:<template-id>` | skipped |

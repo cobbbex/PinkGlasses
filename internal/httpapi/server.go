@@ -127,6 +127,10 @@ func (s *Server) Routes() http.Handler {
 				v.Get("/hosts/{ipID}", s.hostDetail)
 				v.Get("/hosts/{ipID}/services", s.hostServices)
 				v.Get("/services/{serviceID}/screenshot", s.serviceScreenshot)
+				// What scans received from the service's sites, kept so new
+				// rules can judge it later; bodies relayed one at a time.
+				v.Get("/services/{serviceID}/responses", s.serviceResponses)
+				v.Get("/services/{serviceID}/responses/{responseID}/{part}", s.serviceResponseBody)
 				v.Get("/scopes/{scopeID}/search", s.search)
 				v.Get("/scopes/{scopeID}/search/facets", s.searchFacets)
 				v.Get("/search", s.searchGlobal)

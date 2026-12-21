@@ -3,11 +3,13 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
-	"github.com/cobbbex/pinkglasses/internal/version"
+	"fmt"
 	"net/http"
 	"os"
 	"strings"
 	"time"
+
+	"github.com/cobbbex/pinkglasses/internal/version"
 )
 
 // systemHealth is the admin health page: is each part of the install up, are
@@ -63,6 +65,24 @@ func (s *Server) systemHealth(w http.ResponseWriter, r *http.Request) {
 				Detail: "last heartbeat " + age.Round(time.Second).String() + " ago",
 				Extra:  map[string]any{"detail": b.Detail}})
 		}
+	}
+
+	// The re-match job: how much kept evidence is still to be judged by the
+	// current rules (wiki/Evidence-and-Rematching.md). Not a liveness check
+	// — the scheduler's own row is that — so only its backlog is shown.
+	if b, ok := beats["rematch"]; ok && time.Since(b.LastSeen) < time.Hour {
+		var d struct {
+			Ruleset string `json:"ruleset"`
+			Pending int    `json:"pending_sites"`
+			Total   int    `json:"sites_with_evidence"`
+		}
+		_ = json.Unmarshal(b.Detail, &d)
+		detail := fmt.Sprintf("%d of %d sites with kept responses judged by rules %s", d.Total-d.Pending, d.Total, d.Ruleset)
+		st := "ok"
+		if d.Pending > 0 {
+			detail = fmt.Sprintf("%d sites waiting to be judged by rules %s (of %d with kept responses)", d.Pending, d.Ruleset, d.Total)
+		}
+		comps = append(comps, component{Name: "re-match", Status: st, Detail: detail})
 	}
 
 	// Other api copies: this request was answered by one of them, and the

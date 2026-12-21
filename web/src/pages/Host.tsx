@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { api, HostService, HostVhost, Finding } from "../api";
 import { Spinner, useSort, SortTh, siteURL, OpenLink } from "../components/ui";
 import { ScreenshotButton } from "../components/Screenshot";
+import { KeptResponsesButton } from "../components/KeptResponses";
 import { DotStrip, PresenceBadge } from "../components/DotStrip";
 
 /**
@@ -205,6 +206,7 @@ function ServiceCard({ sv, addr, names }: { sv: HostService; addr: string; names
         {sv.has_screenshot && (
           <ScreenshotButton serviceID={sv.id} title={`${sv.port}/${sv.proto}`} />
         )}
+        {isWeb && <KeptResponsesButton serviceID={sv.id} title={`${addr}:${sv.port}`} />}
       </div>
 
       {http?.title && (
@@ -244,8 +246,11 @@ function ServiceCard({ sv, addr, names }: { sv: HostService; addr: string; names
       {sv.technologies.length > 0 && (
         <div className="row" style={{ marginTop: 8, gap: 6 }}>
           {sv.technologies.map((t) => (
-            <span key={t.name + (t.version ?? "")} className="pill" title={t.cpe ?? undefined}>
-              {t.name}{t.version ? ` ${t.version}` : ""}
+            <span key={t.name + (t.version ?? "")} className="pill"
+              title={t.source === "rematch"
+                ? "Named after the scan: newer fingerprint rules were run over the responses the scan kept"
+                : t.cpe ?? undefined}>
+              {t.name}{t.version ? ` ${t.version}` : ""}{t.source === "rematch" ? " ↻" : ""}
             </span>
           ))}
         </div>

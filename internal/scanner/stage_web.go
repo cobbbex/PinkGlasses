@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/cobbbex/pinkglasses/internal/fingerprint"
 	"github.com/cobbbex/pinkglasses/internal/scanproto"
 )
 
@@ -222,7 +223,7 @@ func (s *Scanner) techDetect(ctx context.Context, job scanproto.Job) ([]scanprot
 			}
 		}
 		if len(obs) > 0 {
-			return append(obs, productObservations(ctx, job, pr, url, hxNamed)...), nil
+			return append(obs, s.productObservations(ctx, job, pr, url, hxNamed)...), nil
 		}
 	}
 
@@ -246,7 +247,7 @@ func (s *Scanner) techDetect(ctx context.Context, job scanproto.Job) ([]scanprot
 		obs = append(obs, scanproto.Observation{Type: scanproto.ObsHTTP, IP: ip, Port: port, Host: host,
 			Status: resp.StatusCode, Cookies: names})
 	}
-	return append(obs, productObservations(ctx, job, pr, url, nil)...), nil
+	return append(obs, s.productObservations(ctx, job, pr, url, nil)...), nil
 }
 
 // screenshot captures a page with httpx and uploads the PNG to object storage.
@@ -358,19 +359,7 @@ func html(s string) string {
 //
 // Only the version token is kept. The trailing build or distribution note is
 // not a version, and carrying it makes version search ("version:2.4.7") miss.
-func splitProductVersion(s string) (string, string) {
-	s = strings.TrimSpace(s)
-	i := strings.IndexByte(s, '/')
-	if i <= 0 {
-		return s, ""
-	}
-	product := strings.TrimSpace(s[:i])
-	version := strings.TrimSpace(s[i+1:])
-	if j := strings.IndexAny(version, " \t"); j > 0 {
-		version = version[:j]
-	}
-	return product, strings.Trim(version, "()")
-}
+func splitProductVersion(s string) (string, string) { return fingerprint.SplitProductVersion(s) }
 
 func schemesFor(port int) []string {
 	switch port {

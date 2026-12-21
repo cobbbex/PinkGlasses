@@ -146,6 +146,18 @@ func (s *Store) RunFootprint(ctx context.Context, runID uuid.UUID) (RunFootprint
 // foreign keys. A schedule that pointed at it as its last run keeps going with
 // that pointer cleared. Returns false when no row matched.
 func (s *Store) DeleteRun(ctx context.Context, runID uuid.UUID) (bool, error) {
+	// Kept responses only this run received go with it; one another run
+	// received too is that run's record as well, and stays. Bodies no
+	// response references any more are collected by the scheduler's sweep.
+	// (Both deletes see the same snapshot, hence run_id <> $1.)
+	if _, err := s.Pool.Exec(ctx, `
+		WITH gone AS (DELETE FROM http_evidence_run WHERE run_id=$1 RETURNING evidence_id)
+		DELETE FROM http_evidence e
+		WHERE e.id IN (SELECT evidence_id FROM gone)
+		  AND NOT EXISTS (SELECT 1 FROM http_evidence_run r WHERE r.evidence_id = e.id AND r.run_id <> $1)`,
+		runID); err != nil {
+		return false, err
+	}
 	ct, err := s.Pool.Exec(ctx, `DELETE FROM scan_run WHERE id=$1`, runID)
 	if err != nil {
 		return false, err

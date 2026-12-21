@@ -191,6 +191,8 @@ Runs a schedule starts carry `trigger: "scheduled"`.
 | `GET /hosts/{ipID}` | viewer | everything about one address: `{host, names, services, findings}`. Each name carries `history` (one entry per run that resolved it) and `also_resolved_to`; each service carries `history` (one entry per run that port-scanned the address), the latest banner/HTTP/TLS, technologies, and cookie **names** |
 | `GET /hosts/{ipID}/services` | viewer | open ports only |
 | `GET /services/{serviceID}/screenshot` | viewer | `image/png`, the most recent capture; `?host=` picks one virtual host's capture, otherwise the address-level one with any host's as fallback |
+| `GET /services/{serviceID}/responses` | viewer | the responses scans kept from the service's sites ([Evidence and re-matching](Evidence-and-Rematching)): `[{id, host, path, status, headers, cookies, title, cert_subject, body_sha256, body_size, truncated, tls, ruleset, first_seen, last_seen}]`, every virtual host and every version of each path, newest first per path; bodies are not included. `?limit=` up to 500 |
+| `GET /services/{serviceID}/responses/{responseID}/{part}` | viewer | one kept response's `body`, or with `chain` the front page's certificate chain as PEM — the bytes as received, decompressed, served as an `application/octet-stream` attachment with a sandboxing CSP; `X-Body-Truncated: true` when the body was cut at 512 KB. 404 when the response kept none |
 | `GET /scopes/{scopeID}/search` | viewer | `?q=` in the query language, one company; one row per service per site (virtual host), `host` says which, `ip_id` is the host page's id |
 | `GET /scopes/{scopeID}/search/facets` | viewer | `?q=` — what the query matched, summarized: `{services, sites, products, ports, techs, titles, statuses}`, each a list of `{value, count}` (count of services), top 15 |
 | `GET /search` | viewer | `?q=` across every company; `?scope=` narrows |
@@ -327,10 +329,12 @@ lease token.
 | `GET /install.sh` | the one-line VPS install script |
 | `POST /agent/v1/enroll` | `{token, hostname, name, capabilities, tools, agent_version}` → `{worker_id, credential}`; a `local` token redeemed from a public address is downgraded to `vps` and needs approval |
 | `GET /agent/v1/connect` | WebSocket control channel. Server → worker envelopes: `job`, `cancel`, `heartbeat_ack`, `rotate_cred`. Worker → server: heartbeats `{worker_id, running_tasks, stopping, at}`. A worker whose row no longer exists is closed with a policy-violation frame and re-enrols |
-| `POST /agent/v1/results` | a batch of observations for one task: `{schema, job_id, task_id, lease_token, seq, final, status, observations, errors}`. Observations for assets outside the task's target are refused and the worker quarantined |
+| `POST /agent/v1/results` | a batch of observations for one task: `{schema, job_id, task_id, lease_token, seq, final, status, observations, errors}`. Observations for assets outside the task's target are refused and the worker quarantined. An `evidence` observation carries one kept response (`{path, status, headers, cookies, title, body_sha256, body_size, truncated, tls, ruleset}`), its body sent beforehand through the evidence routes below |
 | `POST /agent/v1/artifacts/presign` | a presigned upload URL for a screenshot or raw output |
 | `GET /agent/v1/wordlists` | every ready list — `{name, kind, sha256, size_bytes, url}` — so a worker fills its cache at start |
 | `GET /agent/v1/wordlists/{sha256}` | the list itself, streamed from object storage by the gateway; workers never reach the store for lists |
+| `POST /agent/v1/evidence/missing` | `{sha256: [...]}` (at most 256) → `{missing: [...]}`: which kept bodies or certificate chains the store does not have yet, so a worker sends only those |
+| `PUT /agent/v1/evidence/blobs/{sha256}` | one blob, gzip, at most ~520 KB; the gateway inflates it (refusing past 512 KB), checks it hashes to its name, stores it under `evidence/<2 hex>/<sha256>` and answers 204. Through the gateway rather than a presigned URL because a VPS worker cannot reach the store |
 
 A **job** is `{job_id, run_id, task_id, lease_token, stage, profile, targets,
 params, constraints, ingest}`; `constraints.allow`/`deny` are the CIDRs the

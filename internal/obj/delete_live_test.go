@@ -25,6 +25,10 @@ func TestDeleteLive(t *testing.T) {
 	})
 	key := "screenshots/test-delete/" + time.Now().Format("150405") + ".png"
 	ctx := context.Background()
+	// A fresh store (CI's) has no bucket yet; the stack creates it at boot.
+	if err := st.EnsureBucket(ctx); err != nil {
+		t.Fatal(err)
+	}
 
 	put, err := st.PresignPut(key, time.Minute, time.Now())
 	if err != nil {

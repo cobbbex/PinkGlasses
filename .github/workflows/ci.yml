@@ -5,6 +5,9 @@
 #             suite includes the drift tests: every route documented in
 #             wiki/API.md, docs/openapi.yaml matching the router, .env.example
 #             agreeing with the subfinder sources the worker reads.
+#   live    — the tests that need a real Postgres and object store (named
+#             *Live), against throwaway ones; and every migration applied,
+#             the newest rolled back, and applied again.
 #   web     — the SPA type-checks and builds.
 #   docker  — the control-plane image builds and the compose file is valid.
 #   e2e     — the whole stack scans a web server running beside it, on pushes
@@ -52,6 +55,57 @@ jobs:
         run: |
           go run ./tools/openapi > /tmp/openapi.yaml
           diff -u docs/openapi.yaml /tmp/openapi.yaml
+
+  live:
+    name: Go — against Postgres and MinIO
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: asm
+          POSTGRES_PASSWORD: asm
+          POSTGRES_DB: asm
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U asm" --health-interval 2s
+          --health-timeout 5s --health-retries 30
+    env:
+      ASM_DATABASE_URL: postgres://asm:asm@localhost:5432/asm?sslmode=disable
+      ASM_TEST_DATABASE_URL: postgres://asm:asm@localhost:5432/asm?sslmode=disable
+      ASM_S3_ENDPOINT: http://localhost:9000
+      ASM_S3_BUCKET: asm-test
+      ASM_S3_ACCESS_KEY: minioadmin
+      ASM_S3_SECRET_KEY: minioadmin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      # A service container cannot be given a command, and MinIO needs one.
+      - name: start MinIO
+        run: |
+          docker run -d --name minio -p 9000:9000 \
+            -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
+            cgr.dev/chainguard/minio:latest server /data
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:9000/minio/health/live && exit 0; sleep 1
+          done
+          docker logs minio; exit 1
+      - name: migrations apply, roll back one, apply again
+        run: |
+          go run ./cmd/migrate up
+          go run ./cmd/migrate down
+          go run ./cmd/migrate up
+      # One package at a time (-p 1): the tests share the database, and the
+      # re-match job judges every due site, not only its own test's. Named
+      # packages only — the scanner's live ASN test measures Team Cymru, not us.
+      - name: live tests
+        run: >-
+          go test -race -count=1 -p 1 -run 'Live$' -v
+          ./internal/store ./internal/ingest ./internal/obj
+          ./internal/httpapi ./internal/agentapi ./internal/rematch
 
   web:
     name: Web — typecheck and build

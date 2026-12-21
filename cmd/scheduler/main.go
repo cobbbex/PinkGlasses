@@ -9,17 +9,20 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"sync/atomic"
 	"syscall"
 	"time"
 
 	"github.com/cobbbex/pinkglasses/internal/config"
 	"github.com/cobbbex/pinkglasses/internal/diff"
 	"github.com/cobbbex/pinkglasses/internal/domain"
+	"github.com/cobbbex/pinkglasses/internal/evidence"
 	"github.com/cobbbex/pinkglasses/internal/fleet"
 	"github.com/cobbbex/pinkglasses/internal/launch"
 	"github.com/cobbbex/pinkglasses/internal/notify"
 	"github.com/cobbbex/pinkglasses/internal/obj"
 	"github.com/cobbbex/pinkglasses/internal/planner"
+	"github.com/cobbbex/pinkglasses/internal/rematch"
 	"github.com/cobbbex/pinkglasses/internal/store"
 	"github.com/cobbbex/pinkglasses/internal/wordlists"
 )
@@ -42,8 +45,21 @@ func main() {
 	// Fetch any wordlist still missing its file (the shipped assetnote lists on
 	// first boot, or a retry after a failed download). Runs in the background so
 	// a slow CDN never delays the scheduler loop.
-	seeder := wordlists.NewSeeder(st, obj.New(objConfigFromEnv()))
+	store3 := obj.New(objConfigFromEnv())
+	seeder := wordlists.NewSeeder(st, store3)
 	go seeder.Run(ctx)
+
+	// Kept responses are judged again whenever the rules change, by
+	// whichever instance leads (internal/rematch).
+	var leading atomic.Bool
+	if cfg.RematchBatch > 0 {
+		if job, err := rematch.New(st, store3); err != nil {
+			slog.Error("re-match disabled: the page fingerprint did not load", "err", err)
+		} else {
+			slog.Info("re-match ready", "ruleset", job.Ruleset(), "batch", cfg.RematchBatch)
+			go runRematch(ctx, st, job, cfg.RematchBatch, &leading)
+		}
+	}
 
 	pl := planner.New(st)
 	df := diff.New(st)
@@ -89,6 +105,7 @@ func main() {
 			if leader != nil && !leader.Alive(ctx) {
 				slog.Warn("lost the leader lock: the database connection holding it is gone; standing by")
 				leader = nil
+				leading.Store(false)
 			}
 			if leader == nil {
 				l, held, err := st.TryLeadScheduler(ctx)
@@ -102,6 +119,7 @@ func main() {
 					continue
 				}
 				leader = l
+				leading.Store(true)
 				slog.Info("this instance is the scheduler leader", "instance", host)
 				if fl.Enabled() {
 					go fl.SweepOrphans(ctx)
@@ -114,6 +132,7 @@ func main() {
 			fl.Tick(ctx)
 			if time.Since(lastSweep) >= sweepEvery {
 				sweep(ctx, st, seeder, nt)
+				collectEvidence(ctx, st, store3)
 				fl.SweepOrphans(ctx)
 				lastSweep = time.Now()
 			}
@@ -240,6 +259,64 @@ func sweep(ctx context.Context, st *store.Store, seeder *wordlists.Seeder, nt *n
 	}
 	// Cert-expiry finding sweep would run here (ExpiringCerts).
 	_, _ = st.ExpiringCerts(ctx, 14*24*time.Hour)
+}
+
+// runRematch judges due sites while this instance leads: a full batch is
+// followed at once by the next, an empty one waits. The backlog is reported
+// on the health page under "rematch".
+func runRematch(ctx context.Context, st *store.Store, job *rematch.Job, batch int, leading *atomic.Bool) {
+	idle := 30 * time.Second
+	lastBeat := time.Time{}
+	for ctx.Err() == nil {
+		if !leading.Load() {
+			time.Sleep(idle)
+			continue
+		}
+		stats, err := job.Pass(ctx, batch)
+		if err != nil {
+			slog.Warn("re-match pass stopped", "err", err, "judged", stats.Sites)
+		}
+		if stats.Sites > 0 {
+			slog.Info("re-match: judged kept responses under the current rules",
+				"ruleset", job.Ruleset(), "sites", stats.Sites, "new_technologies", stats.New, "skipped", stats.Skipped)
+		}
+		if stats.Sites > 0 || time.Since(lastBeat) > 5*time.Minute {
+			pending, total, _ := st.RematchBacklog(ctx, job.Ruleset())
+			_ = st.BeatComponent(ctx, "rematch", map[string]any{
+				"ruleset": job.Ruleset(), "pending_sites": pending, "sites_with_evidence": total})
+			lastBeat = time.Now()
+		}
+		if err != nil || stats.Sites < batch {
+			select {
+			case <-ctx.Done():
+			case <-time.After(idle):
+			}
+		}
+	}
+}
+
+// collectEvidence removes kept bodies no response references any more —
+// after a run or a company was deleted. A day's grace covers a body uploaded
+// by a worker whose results have not arrived yet.
+func collectEvidence(ctx context.Context, st *store.Store, blobs *obj.Store) {
+	shas, err := st.OrphanEvidenceBlobs(ctx, 24*time.Hour, 500)
+	if err != nil {
+		slog.Error("evidence collection", "err", err)
+		return
+	}
+	removed := 0
+	for _, sha := range shas {
+		if err := blobs.Delete(ctx, evidence.Key(sha)); err != nil {
+			slog.Warn("evidence blob not removed", "sha256", sha, "err", err)
+			continue
+		}
+		if err := st.ForgetEvidenceBlob(ctx, sha); err == nil {
+			removed++
+		}
+	}
+	if removed > 0 {
+		slog.Info("removed kept bodies nothing references any more", "count", removed)
+	}
 }
 
 // objConfigFromEnv builds the object-storage config the seeder uploads through.
