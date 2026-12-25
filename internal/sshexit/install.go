@@ -23,6 +23,12 @@ const containerName = "pinkglasses-worker"
 // credDir is where the worker keeps the credential it enrols for.
 const credDir = "/etc/pinkglasses-worker"
 
+// cacheDir keeps downloaded wordlists on the VPS, outside the container. They
+// are ~190 MB and arrive through the tunnel, over the control plane's uplink;
+// kept inside, every reinstall threw them away and the next scan's brute
+// force had to wait for them all over again.
+const cacheDir = "/var/lib/pinkglasses-worker/wordlists"
+
 // preamble finds a way to run as root and checks Docker, with an error that
 // names the fix. "PG-ERR:" lines are what the UI shows when an install fails.
 const preamble = `set -eu
@@ -57,6 +63,10 @@ func Script(s InstallSpec) (string, error) {
 	b.WriteString(preamble)
 	fmt.Fprintf(&b, "echo \">> pulling %s\"\n", s.Image)
 	fmt.Fprintf(&b, "$SUDO docker pull -q '%s' >/dev/null\n", s.Image)
+	// A worker installed before the cache moved out still has its lists inside.
+	fmt.Fprintf(&b, "$SUDO mkdir -p %s\n", cacheDir)
+	fmt.Fprintf(&b, "if [ -z \"$($SUDO ls %s)\" ]; then $SUDO docker cp %s:/var/cache/asm/wordlists/. %s >/dev/null 2>&1 || true; fi\n",
+		cacheDir, containerName, cacheDir)
 	fmt.Fprintf(&b, "$SUDO docker rm -f %s >/dev/null 2>&1 || true\n", containerName)
 	fmt.Fprintf(&b, "$SUDO mkdir -p %s\n$SUDO chmod 700 %s\n$SUDO rm -f %s/credential\n", credDir, credDir, credDir)
 	b.WriteString("echo \">> starting the worker\"\n")
@@ -66,6 +76,7 @@ func Script(s InstallSpec) (string, error) {
 	}
 	fmt.Fprintf(&b, "  -e ASM_GATEWAY_URL='http://127.0.0.1:%d' -e ASM_ENROLL_TOKEN='%s' -e ASM_WORKER_NAME='%s' \\\n",
 		s.GatewayPort, s.Token, s.WorkerName)
+	fmt.Fprintf(&b, "  -v %s:/var/cache/asm/wordlists \\\n", cacheDir)
 	fmt.Fprintf(&b, "  -v %s:%s '%s' >/dev/null\n", credDir, credDir, s.Image)
 	// A worker that exits straight away (wrong platform, bad image) should
 	// fail the install, not leave it looking done.
@@ -78,8 +89,8 @@ func Script(s InstallSpec) (string, error) {
 
 // UninstallScript removes the worker and its credential from the VPS.
 func UninstallScript(publicKey string) string {
-	s := preamble + fmt.Sprintf("$SUDO docker rm -f %s >/dev/null 2>&1 || true\n$SUDO rm -rf %s\necho \">> worker removed\"\n",
-		containerName, credDir)
+	s := preamble + fmt.Sprintf("$SUDO docker rm -f %s >/dev/null 2>&1 || true\n$SUDO rm -rf %s %s\necho \">> worker removed\"\n",
+		containerName, credDir, cacheDir)
 	// Last, the exit's own key leaves authorized_keys: its private half is
 	// deleted with the exit, so the line could only ever be clutter. Matched
 	// on the key's base64 body, which is all [A-Za-z0-9+/=] — anything else

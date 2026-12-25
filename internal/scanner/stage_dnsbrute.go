@@ -4,13 +4,10 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"math/rand"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -263,44 +260,15 @@ func (s *Scanner) cachedList(ctx context.Context, url, sha, name, fallback strin
 		return path, nil // already cached
 	}
 
-	slog.Info("downloading list", "name", name)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	unlock, err := lockList(ctx, path)
 	if err != nil {
 		return "", err
 	}
-	if s.Authorize != nil {
-		s.Authorize(req) // the gateway serves lists to enrolled workers only
+	defer unlock()
+	if fi, err := os.Stat(path); err == nil && fi.Size() > 0 {
+		return path, nil // another task fetched it while this one waited
 	}
-	resp, err := (&http.Client{Timeout: 30 * time.Minute}).Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("download %s: %s", name, resp.Status)
-	}
-
-	// Write to a temp file and rename, so a killed download never leaves a
-	// truncated list in the cache for the next task to use.
-	tmp, err := os.CreateTemp(cacheDir, ".partial-*")
-	if err != nil {
-		return "", err
-	}
-	defer os.Remove(tmp.Name())
-
-	h := sha256.New()
-	if _, err := io.Copy(io.MultiWriter(tmp, h), resp.Body); err != nil {
-		tmp.Close()
-		return "", err
-	}
-	tmp.Close()
-
-	if sha != "" {
-		if got := hex.EncodeToString(h.Sum(nil)); got != sha {
-			return "", fmt.Errorf("%s hash mismatch: got %s want %s", name, got, sha)
-		}
-	}
-	if err := os.Rename(tmp.Name(), path); err != nil {
+	if err := s.downloadList(ctx, url, sha, name, path); err != nil {
 		return "", err
 	}
 	return path, nil

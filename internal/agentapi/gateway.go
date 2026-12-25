@@ -11,11 +11,9 @@ import (
 	"errors"
 	"fmt"
 	"github.com/cobbbex/pinkglasses/internal/store"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/netip"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -497,35 +495,20 @@ func (g *Gateway) serveWordlist(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no ready wordlist with that hash", http.StatusNotFound)
 		return
 	}
-	u, err := g.obj.PresignGet(wl.ObjectKey, 5*time.Minute, time.Now())
+	// Read in chunks, not piped: MinIO drops a connection whose reader is as
+	// slow as a worker behind a tunnel (see obj.Reader). ServeContent answers
+	// Range too, so a worker cut off mid-list resumes instead of restarting.
+	list, err := g.obj.Open(r.Context(), wl.ObjectKey)
 	if err != nil {
+		slog.Warn("could not read a wordlist from the store", "list", wl.Name, "err", err)
 		http.Error(w, "storage unavailable", http.StatusBadGateway)
-		return
-	}
-	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, u, nil)
-	if err != nil {
-		http.Error(w, "storage unavailable", http.StatusBadGateway)
-		return
-	}
-	resp, err := wordlistClient.Do(req)
-	if err != nil {
-		http.Error(w, "storage unavailable: "+err.Error(), http.StatusBadGateway)
-		return
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		http.Error(w, "storage answered "+resp.Status, http.StatusBadGateway)
 		return
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	if wl.SizeBytes > 0 {
-		w.Header().Set("Content-Length", strconv.FormatInt(wl.SizeBytes, 10))
-	}
+	w.Header().Set("ETag", `"`+sha+`"`)
 	w.Header().Set("X-Wordlist-Name", wl.Name)
-	_, _ = io.Copy(w, resp.Body)
+	http.ServeContent(w, r, "", time.Time{}, list)
 }
-
-var wordlistClient = &http.Client{Timeout: 30 * time.Minute}
 
 // paramsForRun returns a run's validated scan params, cached to avoid a DB hit
 // attachWordlist gives a dns_brute job a short-lived download URL for the list

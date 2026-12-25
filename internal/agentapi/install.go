@@ -22,7 +22,8 @@ done
 
 IMAGE="${ASM_WORKER_IMAGE:-ghcr.io/cobbbex/pinkglasses-worker:latest}"
 CRED_DIR="/etc/pinkglasses-worker"
-mkdir -p "$CRED_DIR"; chmod 700 "$CRED_DIR"
+CACHE_DIR="/var/lib/pinkglasses-worker/wordlists"
+mkdir -p "$CRED_DIR" "$CACHE_DIR"; chmod 700 "$CRED_DIR"
 
 echo ">> Pulling worker image $IMAGE"
 docker pull "$IMAGE"
@@ -47,6 +48,7 @@ ExecStart=/usr/bin/docker run --rm --name pinkglasses-worker \\
   -e ASM_WORKER_NAME=${NAME} \\
   -e ASM_WORKER_POOL=${POOL} \\
   -v ${CRED_DIR}:/etc/pinkglasses-worker \\
+  -v ${CACHE_DIR}:/var/cache/asm/wordlists \\
   ${IMAGE}
 ExecStop=/usr/bin/docker stop pinkglasses-worker
 

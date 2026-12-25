@@ -61,6 +61,19 @@ are hundreds of megabytes and change independently of releases.
    gateway for every ready list and caches them all (`wordlists cached and
    ready` in its log), and the cache volume is shared between the standing
    worker and every run's own workers, so a scan finds its lists already there.
+   On a VPS the cache is `/var/lib/pinkglasses-worker/wordlists`, outside the
+   container, so *Install worker* keeps it.
+4. A cut download **resumes**: the worker asks for the rest with `Range`, keeps
+   the partial file for the next attempt, and gives up only after 10 minutes
+   without progress. One list is downloaded once at a time, however many tasks
+   want it. The gateway reads the store in 4 MB ranges (`obj.Reader`) rather than
+   piping one long GET: MinIO drops a connection whose reader is as slow as a
+   worker behind a tunnel, which used to fail `dns_brute` with a bare
+   `unexpected EOF`.
+
+If a brute force fails with `downloading list … stopped at X of Y`, the link to
+the worker is the problem, not DNS: see `docker compose logs connector gateway`
+here and `docker logs pinkglasses-worker` on the VPS.
 
 The content hash is what makes editing work: changing a list changes its hash,
 so workers fetch the new version instead of serving the old one from cache.

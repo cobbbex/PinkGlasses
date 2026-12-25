@@ -428,3 +428,26 @@ func TestDialGivesUpOnASilentServer(t *testing.T) {
 		t.Fatal("Dial waited past the handshake deadline")
 	}
 }
+
+// A reinstall must not cost the VPS its downloaded wordlists: they live
+// outside the container, are carried over from one that kept them inside
+// before it is removed, and go only with an uninstall.
+func TestWordlistCacheOutlivesReinstall(t *testing.T) {
+	script, err := Script(InstallSpec{Image: "ghcr.io/x/y:latest", Token: "abcdefghijklmnopqrstuvwxyz0123456789", WorkerName: "vps-1", GatewayPort: 47090})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(script, "-v "+cacheDir+":/var/cache/asm/wordlists") {
+		t.Error("the worker does not mount the cache kept on the VPS")
+	}
+	save, rm := strings.Index(script, "docker cp "), strings.Index(script, "docker rm -f")
+	if save < 0 || rm < save {
+		t.Errorf("lists inside the old container are not saved before it is removed (cp at %d, rm at %d)", save, rm)
+	}
+	if strings.Contains(script, "rm -rf") {
+		t.Error("the install script deletes a directory")
+	}
+	if !strings.Contains(UninstallScript(""), cacheDir) {
+		t.Error("an uninstall leaves the cache behind")
+	}
+}
