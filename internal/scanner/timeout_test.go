@@ -46,23 +46,7 @@ func TestPermanentError(t *testing.T) {
 	}
 }
 
-// The brute-force budget grows with the list and shrinks with the rate.
-func TestBruteTimeout(t *testing.T) {
-	cases := []struct {
-		names, inflight int
-		want            time.Duration
-	}{
-		{0, 300, time.Hour},
-		{4_751, 300, time.Hour + 3*time.Second},
-		{9_544_235, 300, time.Hour + 6362*time.Second},
-		{9_544_235, 1000, time.Hour + 1908*time.Second},
-		{1000, 0, time.Hour + 200*time.Second},
-	}
-	for _, c := range cases {
-		if got := bruteTimeout(c.names, c.inflight); got != c.want {
-			t.Errorf("bruteTimeout(%d, %d) = %s, want %s", c.names, c.inflight, got, c.want)
-		}
-	}
+func TestSampleLines(t *testing.T) {
 	dir := t.TempDir()
 	p := dir + "/r.txt"
 	var b strings.Builder

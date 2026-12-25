@@ -83,7 +83,7 @@ func runStageTest(stage, target string, timeout time.Duration) int {
 // targetFor puts the target in the field the stage actually reads.
 func targetFor(stage, target string) scanproto.Target {
 	switch scanproto.Stage(stage) {
-	case scanproto.StagePassiveEnum, scanproto.StageDNSResolve:
+	case scanproto.StagePassiveEnum, scanproto.StageDNSBrute, scanproto.StageDNSResolve:
 		return scanproto.Target{Domain: target}
 	case scanproto.StageIPEnrich, scanproto.StagePortScan:
 		return scanproto.Target{IP: target}

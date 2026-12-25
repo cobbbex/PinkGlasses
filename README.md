@@ -183,10 +183,10 @@ quick — see [Port scanning](wiki/Port-Scanning.md).
 
 **DNS bruteforce is a separate task per wordlist**, run one at a time per worker and
 kept in bounds so it cannot take the host — and the web app on it — down: 300 queries
-in flight, 500 resolvers per task (each is a NAT entry on your router), CPU and memory
+in flight to start with, then whatever the network proves it can carry; 500 resolvers per task (each is a NAT entry on your router), CPU and memory
 caps on every worker container, and every hit confirmed through trusted resolvers before
-it is reported. A task that cannot finish its list in its time budget fails with the
-reason rather than reading "done" with nothing. Details and the settings are in the wiki's
+it is reported. The list is worked through in pieces with progress saved, so even
+a 9.5M-name list finishes, and a retry on the same worker resumes instead of starting over. Details and the settings are in the wiki's
 [Worker pipeline](wiki/Worker-Pipeline.md); see also [Wordlists and resolvers](#wordlists-and-resolvers).
 
 **Port scanning is batched and incremental.** Resolution feeds addresses forward as

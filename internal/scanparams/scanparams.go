@@ -119,7 +119,7 @@ var Specs = []Spec{
 		Help:    "Brute-force subdomains with the selected wordlists, as a separate task per list. Very high DNS volume — turn it off for a quick, quiet scan."},
 	{Key: "shuffledns_threads", Tool: "shuffledns", Label: "Bruteforce threads", Kind: KindInt,
 		Min: 1, Max: 5000, Default: "300",
-		Help: "In-flight DNS queries while brute-forcing — this is the brute force's rate: queries per second is roughly this divided by the resolvers' round trip, so 300 is a few thousand a second. A 10M-name list takes one to two hours at 300. Higher is faster and louder on your own network; the time budget grows as this shrinks."},
+		Help: "In-flight DNS queries to start with. The worker then measures how many names finish per second and moves between 25 and four times this number, keeping more only when it is really faster: past what the network carries, more in flight just loses answers. A list has no time limit as long as it moves; the worker log shows its rate and the time left."},
 	{Key: "shuffledns_check_resolvers", Tool: "shuffledns", Label: "Check resolvers first", Kind: KindBool,
 		Default: "true",
 		Help:    "Ask each resolver for a name that cannot exist before using it, and drop the ones that answer anyway. Public lists always hold some — a captive portal, an ad injector — and a brute force spread over those reports every word in the wordlist as a host. One query per resolver, a few seconds."},

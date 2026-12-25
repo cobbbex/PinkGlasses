@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"errors"
 	"fmt"
 	"log/slog"
 	"math/rand"
@@ -52,7 +51,6 @@ func (s *Scanner) dnsBrute(ctx context.Context, job scanproto.Job) ([]scanproto.
 	threads := pr.intStr("shuffledns_threads", "300")
 	inflight, _ := strconv.Atoi(threads)
 	names := countLines(wordlist)
-	budget := bruteTimeout(names, inflight)
 	// A random subset of the resolver list, so one task holds at most that
 	// many NAT and conntrack entries on the host and on whatever router is
 	// in front of it — the thing a brute force can exhaust for the web app.
@@ -77,18 +75,11 @@ func (s *Scanner) dnsBrute(ctx context.Context, job scanproto.Job) ([]scanproto.
 		}
 	}
 	slog.Info("dns_brute starting", "domain", root, "wordlist", job.Params.WordlistName,
-		"names", names, "threads", threads, "budget", budget.String())
-	// No -mode flag: this shuffledns build rejects it and exits with a usage
-	// error, which used to make the whole stage silently return nothing.
-	// Passing -d with -w is what selects brute-force mode.
-	// -strict-wildcard re-checks every hit for wildcard DNS. Without it a
-	// wildcarded domain (or a resolver that hijacks NXDOMAIN) turns the whole
-	// wordlist into "found" subdomains. It costs extra queries per hit, which
-	// is cheap next to inventing thousands of hosts that do not exist.
-	lines, runErr := runLines(ctx, budget, "shuffledns",
-		"-d", root, "-w", wordlist, "-r", resolvers,
-		"-t", threads,
-		"-strict-wildcard", "-silent")
+		"names", names, "threads", inflight)
+	brute := &bruteForce{list: wordlist, total: names, threads: inflight,
+		state: bruteStatePath(job, root), run: shufflednsPiece(root, resolvers), now: time.Now,
+		log: []any{"domain", root, "wordlist", job.Params.WordlistName}}
+	lines, done, runErr := brute.work(ctx)
 
 	seen := map[string]bool{}
 	for _, l := range lines {
@@ -124,31 +115,20 @@ func (s *Scanner) dnsBrute(ctx context.Context, job scanproto.Job) ([]scanproto.
 		"found", len(obs), "unconfirmed_dropped", len(seen)-len(obs))
 	obs = append(obs, resolved...)
 
-	// A list the tool could not get through in its budget is a failed task,
-	// said so, with what was found kept — not a task that reads "done" with
-	// nothing after an hour, which is what six of these once looked like.
-	// Permanent, because the same list at the same rate takes the same time.
-	var to *ToolTimeout
-	if errors.As(runErr, &to) {
-		return obs, permanent(fmt.Errorf(
-			"shuffledns did not finish the %s-name list %q within %s at %s threads; "+
-				"%d names found before it was stopped — raise Bruteforce threads under "+
-				"Customize scanning, or brute-force with a smaller list",
-			humanCount(names), job.Params.WordlistName, budget.Round(time.Minute), threads, len(confirmed)))
+	// A list not worked through to its end is a failed task, said so, with what
+	// was found kept. The retry goes on from there when it lands on this worker.
+	if runErr != nil {
+		err := fmt.Errorf("brute force of %s with %q: %w (%s of %s names done, %d hosts found and kept)",
+			root, job.Params.WordlistName, runErr, humanCount(done), humanCount(names), len(confirmed))
+		if isPermanent(runErr) {
+			err = permanent(err)
+		}
+		return obs, err
+	}
+	if brute.state != "" {
+		_ = os.Remove(brute.state)
 	}
 	return obs, nil
-}
-
-// bruteTimeout is how long a brute force over `names` candidates at
-// `inflight` concurrent queries may take: an hour, plus twice the time the
-// list takes at a conservative ten queries per second per in-flight slot
-// (100 ms round trips). 9.5M names at 300 get about 7.3 h; at 1000, 3.6 h.
-// It is a ceiling for slow resolvers, not the expected duration.
-func bruteTimeout(names, inflight int) time.Duration {
-	if inflight < 1 {
-		inflight = 1
-	}
-	return time.Hour + time.Duration(2*names/(inflight*10))*time.Second
 }
 
 // sampleLines writes up to n lines of path, chosen at random, to a temporary

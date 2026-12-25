@@ -79,9 +79,11 @@ for its wordlist and for the resolver list; the worker caches both by content ha
 queries a second from the machine the worker runs on — for the standing worker, the same
 machine as the database and the web app. Four limits keep that in bounds:
 
-- **Rate.** *Bruteforce threads* (default 300) is the number of queries in flight, which
-  is the rate: roughly that many divided by the resolvers' round trip per second, a few
-  thousand. massdns has no queries-per-second flag of its own.
+- **Rate.** *Bruteforce threads* (default 300) is the number of queries in flight to
+  start with. The worker measures the names finished per second and moves between 25 and
+  four times that number, keeping more only when it is at least 15% faster. The network
+  sets the speed, not the tool: a home connection that passed about 300 answers a second
+  answered 93% of names in five tries at 300 in flight and 13% at 3000.
 - **Resolvers per task** (default 500), drawn at random from the resolver list. massdns
   sends from one socket, so every resolver it talks to is one entry in each NAT and
   connection-tracking table on the way out; a home router may hold only a few thousand
@@ -103,12 +105,19 @@ resolvers that answer for names that do not exist — a captive portal, an ad in
 - **Every hit is confirmed** through the worker's own resolution before it is reported;
   only a name that resolves again counts.
 
-Each task has a time budget that grows with its list and shrinks with its rate — an hour
-plus twice the list's length at ten queries a second per in-flight slot, so the 9.5M-name
-list at 300 gets about 7.3 h. A task that hits its budget **fails, with the reason**,
-keeps the names it had found, and is not retried — the same list at the same rate would
-take the same time. The run's pipeline chip and Activity row say how many names
-the brute force found and, on the chip, per source.
+**A list is worked through in pieces** of about three minutes (`internal/scanner/brute.go`)
+and has no time budget as a whole, so its size alone cannot fail it. shuffledns prints
+only when it ends, so one long run killed at its budget used to report "0 names found".
+After each piece the worker saves its place and what it found in `.brute-*.json` in the
+wordlist cache; a retry on the same worker goes on from there, one on another worker
+starts over. A piece that fails, or crawls at a fifth of the usual rate because the link
+dropped, is asked again with fewer in flight; three failures in a row fail the task with
+the reason, and names already found are kept. 24 hours is the ceiling.
+
+Follow it with `docker logs -f pinkglasses-worker | grep dns_brute`: each piece logs
+`done`, `of`, `found`, `threads`, `names_per_s` and `left`. To run the stage alone:
+`worker -stage dns_brute -target <domain> -timeout 1h`, with `ASM_WORDLIST_DNS` and
+`ASM_RESOLVERS` naming the lists.
 
 Two flag details this codebase learned the hard way, both of which made the stage return
 nothing while looking like a clean "found nothing":
